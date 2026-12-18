@@ -1,0 +1,127 @@
+// Kombi Termostat — uygulama kabuğu: giriş, veri akışları, sekmeler
+import { authBaslat, oturum, girisYap } from './auth.js';
+import { oku, yaz, dinle, YetkiYok } from './db.js';
+import { $, $$, esc, toast, ikon, sure } from './ui.js';
+import { pano, yasHesap } from './views/pano.js';
+import { program, programKirli } from './views/program.js';
+import { gaz } from './views/gaz.js';
+import { ayarlar, odaDuzenle } from './views/ayarlar.js';
+import { bugun, ekle } from './dogalgaz.js';
+
+const SURUM = '1.0.0';
+const SEKMELER = [['pano', 'Pano', 'pano', 'var(--tur)'], ['program', 'Program', 'program', 'var(--mav)'], ['gaz', 'Doğalgaz', 'gaz', 'var(--yes)'], ['ayarlar', 'Ayarlar', 'ayarlar', 'var(--mor)']];
+const GORUNUM = { pano, program, gaz, ayarlar };
+
+const st = {
+  surum: SURUM, sekme: localStorage.getItem('sekme') || 'pano',
+  durum: null, program: null, faturalar: {}, gunluk: {}, sayac: {}, gecmis24: [], bekleyenIstek: 0,
+};
+st.ciz = (neden) => ciz(neden);
+st.odaDuzenle = (i) => odaDuzenle(st, i);
+const akislar = [];
+
+function ciz(neden) {
+  const v = $('#view');
+  // kullanıcı form doldururken / program boyarken arkadan gelen veri ekranı bozmasın
+  if (neden && (st.sekme === 'ayarlar' || (st.sekme === 'program' && (neden !== 'program' || programKirli())))) { ust(); return; }
+  if (neden && st.sekme === 'ayarlar' && v.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') { ust(); return; }
+  GORUNUM[st.sekme]?.(st, v);
+  ust();
+}
+
+function ust() {
+  const d = st.durum, n = $('#durumNokta'), t = $('#durumYazi');
+  if (!n) return;
+  const yas = yasHesap(d);
+  n.className = `nokta ${!d ? '' : yas < 180 ? 'on' : yas < 900 ? 'uy' : 'off'}`;
+  t.textContent = !d ? 'bağlanıyor…' : yas < 180 ? (d.role ? 'kombi yanıyor' : 'çevrimiçi') : `${sure(yas)} önce görüldü`;
+}
+
+function kabuk() {
+  document.body.innerHTML = `
+    <div class="app">
+      <header><div class="logo">${ikon('alev', 20).replace('currentColor', '#fff')}</div>
+        <div><h1>Kombi Termostat</h1><div class="alt"><span class="nokta" id="durumNokta"></span><span id="durumYazi">bağlanıyor…</span></div></div>
+        <div class="bos"></div></header>
+      <main id="view"></main>
+    </div>
+    <nav><div class="sec">${SEKMELER.map(([k, ad, ik, r]) => `<button data-sekme="${k}" style="--r:${r}" class="${st.sekme === k ? 's' : ''}">${ikon(ik, 22)}${ad}</button>`).join('')}</div></nav>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>`;
+  $$('nav button').forEach((b) => b.onclick = () => {
+    st.sekme = b.dataset.sekme; localStorage.setItem('sekme', st.sekme);
+    $$('nav button').forEach((x) => x.classList.toggle('s', x === b));
+    window.scrollTo(0, 0); ciz();
+  });
+}
+
+function girisEkrani(hata = '') {
+  document.body.innerHTML = `<div class="giris">
+    <img class="logo" src="icons/icon-192.png" alt="">
+    <h1 style="margin:0">Kombi Termostat</h1>
+    <p>Kombiyi uzaktan izlemek ve yönetmek için Google hesabınla giriş yap.</p>
+    <button class="btn ana" id="giris">Google ile giriş yap</button>
+    ${hata ? `<p style="color:var(--kir)">${esc(hata)}</p>` : ''}
+  </div><div class="toast" id="toast"></div>`;
+  $('#giris').onclick = async () => { try { await girisYap(); } catch (e) { girisEkrani(e.message || String(e)); } };
+}
+
+async function erisimBekle() {
+  const uid = oturum.user.uid;
+  try { await yaz(`bekleyen/${uid}`, Date.now()); } catch { /* yazılamasa da ekran kalsın */ }
+  document.body.innerHTML = `<div class="giris">
+    <img class="logo" src="icons/icon-192.png" alt="">
+    <h1 style="margin:0">Onay bekleniyor</h1>
+    <p>Bu Google hesabının kombiye erişimi henüz açılmadı. Kurulumu yapan kişi onayladığında bu ekran kendiliğinden açılır.</p>
+    <p style="font-size:12px">Kimlik: <code>${esc(uid)}</code></p>
+    <button class="btn" id="cikis">Başka hesapla giriş</button>
+  </div><div class="toast" id="toast"></div>`;
+  $('#cikis').onclick = async () => { const { cikisYap } = await import('./auth.js'); await cikisYap(); location.reload(); };
+  const dene = setInterval(async () => { try { await oku('faturalar', '&shallow=true'); clearInterval(dene); location.reload(); } catch {} }, 15000);
+}
+
+async function gecmisYukle() {
+  const b = bugun(), d = ekle(b, -1);
+  const [g1, g2] = await Promise.all([oku(`gecmis/${d}`).catch(() => null), oku(`gecmis/${b}`).catch(() => null)]);
+  const liste = [], sinir = Date.now() - 864e5;
+  for (const [gun, kayit] of [[d, g1], [b, g2]]) {
+    for (const [hhmm, v] of Object.entries(kayit || {})) {
+      const t = new Date(+gun.slice(0, 4), +gun.slice(5, 7) - 1, +gun.slice(8, 10), +hhmm.slice(0, 2), +hhmm.slice(2, 4)).getTime();
+      if (t >= sinir) liste.push({ t, r: v.r ?? null, h: v.h ?? null, y: v.y || 0 });
+    }
+  }
+  st.gecmis24 = liste.sort((a, b2) => a.t - b2.t);
+}
+
+async function veriYukle() {
+  const q = (bas) => `&orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${bas}"`)}`;
+  const [faturalar, gunluk, sayac] = await Promise.all([oku('faturalar'), oku('gunluk', q(ekle(bugun(), -400))), oku('sayac')]);
+  Object.assign(st, { faturalar: faturalar || {}, gunluk: gunluk || {}, sayac: sayac || {} });
+  await gecmisYukle();
+}
+
+async function basla() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  let girisli = null;
+  await authBaslat(() => {
+    if (!!oturum.user !== girisli) location.reload();          // giriş / çıkış
+    else akislar.forEach((a) => a.yenile());                      // jeton yenilendi
+  });
+  girisli = !!oturum.user;
+  if (!oturum.user) return girisEkrani(oturum.hata);
+  kabuk();
+  $('#view').innerHTML = '<div class="yukleniyor">Yükleniyor…</div>';
+  try { await veriYukle(); }
+  catch (e) { if (e instanceof YetkiYok) return erisimBekle(); toast(e.message || 'Veri alınamadı', 4000); }
+  akislar.push(dinle('durum', (d) => {
+    st.durum = d;
+    if (st.bekleyenIstek && d?.ts > st.bekleyenIstek) st.bekleyenIstek = 0;
+    ciz('durum');
+  }, (e) => { if (e instanceof YetkiYok) toast('Yetki yok', 4000); ust(); }));
+  akislar.push(dinle('program', (p) => { st.program = p; ciz('program'); }));
+  ciz();
+  setInterval(async () => { await gecmisYukle().catch(() => {}); try { st.gunluk = { ...st.gunluk, ...(await oku('gunluk', `&orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${ekle(bugun(), -2)}"`)}`) || {}) }; } catch {} if (st.sekme === 'pano' || st.sekme === 'gaz') ciz('gecmis'); }, 600000);
+  setInterval(ust, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { akislar.forEach((a) => a.yenile()); gecmisYukle().then(() => ciz('gecmis')).catch(() => {}); } });
+}
+
+basla();
