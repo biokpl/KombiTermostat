@@ -48,3 +48,30 @@ export async function girisYap() {
 }
 
 export async function cikisYap() { if (fa) await fa.signOut(auth); }
+
+// Sayfa içi Google düğmesi (Google Identity Services): açılır pencere/yönlendirme yok, Chrome'un
+// çerez bölümlemesine takılmaz. Gelen kimlik jetonu Firebase'e verilir.
+// İstemci kimliği gizli değil; Google Cloud'da bu sitenin adresi (https://biokpl.github.io) yetkili olmalı.
+export const ISTEMCI = '857338509815-7q2vh1t8aoamap5gjlpvsvg9bdrq1i1r.apps.googleusercontent.com';
+let gisYuk = null;
+const gisYukle = () => gisYuk ||= new Promise((ok, hata) => {
+  if (window.google?.accounts?.id) return ok();
+  const s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+  s.onload = () => ok(); s.onerror = () => { gisYuk = null; hata(new Error('Google girişi yüklenemedi')); };
+  document.head.appendChild(s);
+});
+export async function googleDugmesi(kap, onHata) {
+  await gisYukle();
+  google.accounts.id.initialize({
+    client_id: ISTEMCI,
+    callback: async (r) => {
+      try { await fa.signInWithCredential(auth, fa.GoogleAuthProvider.credential(r.credential)); }
+      catch (e) { onHata?.(e.code || e.message || String(e)); }
+    },
+    use_fedcm_for_prompt: true,
+    auto_select: true,
+  });
+  google.accounts.id.renderButton(kap, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with', locale: 'tr', width: 260 });
+  google.accounts.id.prompt();
+}

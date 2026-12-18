@@ -1,5 +1,5 @@
 // Kombi Termostat — uygulama kabuğu: giriş, veri akışları, sekmeler
-import { authBaslat, oturum, girisYap } from './auth.js';
+import { authBaslat, oturum, girisYap, googleDugmesi } from './auth.js';
 import { oku, yaz, dinle, YetkiYok } from './db.js';
 import { $, $$, esc, toast, ikon, sure } from './ui.js';
 import { pano, yasHesap } from './views/pano.js';
@@ -8,7 +8,7 @@ import { gaz } from './views/gaz.js';
 import { ayarlar, odaDuzenle } from './views/ayarlar.js';
 import { bugun, ekle } from './dogalgaz.js';
 
-const SURUM = '1.0.0';
+const SURUM = '1.0.1';
 const SEKMELER = [['pano', 'Pano', 'pano', 'var(--tur)'], ['program', 'Program', 'program', 'var(--mav)'], ['gaz', 'Doğalgaz', 'gaz', 'var(--yes)'], ['ayarlar', 'Ayarlar', 'ayarlar', 'var(--mor)']];
 const GORUNUM = { pano, program, gaz, ayarlar };
 
@@ -59,10 +59,13 @@ function girisEkrani(hata = '') {
     <img class="logo" src="icons/icon-192.png" alt="">
     <h1 style="margin:0">Kombi Termostat</h1>
     <p>Kombiyi uzaktan izlemek ve yönetmek için Google hesabınla giriş yap.</p>
-    <button class="btn ana" id="giris">Google ile giriş yap</button>
-    ${hata ? `<p style="color:var(--kir)">${esc(hata)}</p>` : ''}
+    <div id="gDugme" style="min-height:44px"></div>
+    <p id="gHata" style="color:var(--kir)">${esc(hata)}</p>
+    <button class="btn" id="giris" style="font-size:12.5px;padding:8px 12px">Düğme görünmüyorsa: açılır pencereyle giriş</button>
   </div><div class="toast" id="toast"></div>`;
-  $('#giris').onclick = async () => { try { await girisYap(); } catch (e) { girisEkrani(e.message || String(e)); } };
+  const hataYaz = (m) => { $('#gHata').textContent = m; };
+  googleDugmesi($('#gDugme'), hataYaz).catch((e) => hataYaz(e.message));
+  $('#giris').onclick = async () => { try { await girisYap(); } catch (e) { hataYaz(e.message || String(e)); } };
 }
 
 async function erisimBekle() {
