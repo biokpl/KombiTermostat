@@ -1,6 +1,6 @@
 // Çevrimdışı önbellek: yalnız uygulama dosyaları (Firebase verisi önbelleğe alınmaz).
 // Kod dosyaları önce ağdan (güncel sürüm), ağ yoksa önbellekten.
-const CACHE = 'kombi-v1.0.1';
+const CACHE = 'kombi-v1.0.2';
 const ASSETS = ['./', './index.html', './manifest.json', './css/app.css', './icons/icon-192.png', './icons/icon-512.png',
   './js/app.js', './js/auth.js', './js/db.js', './js/ui.js', './js/dogalgaz.js', './js/fatura.js', './js/firebase-config.js',
   './js/views/pano.js', './js/views/program.js', './js/views/gaz.js', './js/views/ayarlar.js', './js/views/faturalar.js'];

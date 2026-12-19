@@ -74,7 +74,7 @@ export function pano(st, kok) {
       <span class="rol" style="background:${ROL_RENK[s.rol] || 'var(--s2)'}"></span>
       <div class="ad"><span>${esc(s.ad)}${s.deneme ? ' (deneme)' : ''}</span></div>
       <div class="d">${derece(s.t)}<small> °C</small></div>
-      <div class="alt">${s.nem != null ? `%${Math.round(s.nem / 100)} nem · ` : ''}${s.pil ? `${sayiTR(s.pil / 1000, 2)} V · ` : ''}${sure(s.yas)} önce</div>
+      <div class="alt">${s.nem != null ? `%${Math.round(s.nem / 100)} nem · ` : ''}${s.pil ? `<span${s.pily != null && s.pily <= 20 ? ' style="color:#ff5d5d;font-weight:600"' : ''}>pil ${s.pily != null ? `%${s.pily} (${sayiTR(s.pil / 1000, 2)} V)` : `${sayiTR(s.pil / 1000, 2)} V`}</span> · ` : ''}${sure(s.yas)} önce</div>
     </div>`).join('');
   kok.innerHTML = `
     ${cevrimdisi ? `<div class="uyari kir">Kombi ünitesi ${sure(yas)} önce görüldü. Gösterilenler o anki durum; ünitenin elektriğini ve WiFi bağlantısını kontrol et.</div>` : ''}
