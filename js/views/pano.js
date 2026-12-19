@@ -90,7 +90,7 @@ export function pano(st, kok) {
       <div class="not">${MOD_NOT(a)[d.mod] || ''}</div>
     </div>
     <div class="k"><h2>Odalar <small>dokun: ad ve görev</small></h2>
-      ${odalar ? `<div class="odalar">${odalar}</div>` : '<div class="not">Henüz oda sensörü yok. Halka ve uydular açılınca burada kendiliğinden görünür.</div>'}
+      ${odalar ? `<div class="odalar">${odalar}</div>` : '<div class="not">Henüz oda sensörü yok. Salon, çocuk odası ve yatak odası sensörleri açılınca burada kendiliğinden görünür.</div>'}
     </div>
     <div class="k"><h2>Son 24 saat</h2>
       ${grafik(st.gecmis24 || [])}

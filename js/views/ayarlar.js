@@ -47,7 +47,7 @@ export function ayarlar(st, kok) {
 export function odaDuzenle(st, i) {
   const s = (st.durum?.s || []).find((x) => x.i === i);
   if (!s) return;
-  sayfaAc(`<h3>${esc(s.ad)}</h3><div class="not">Cihaz ${esc(s.mac)} · ${['Deneme', 'Halka', 'Uydu'][s.cihaz] || ''}</div>
+  sayfaAc(`<h3>${esc(s.ad)}</h3><div class="not">Cihaz ${esc(s.mac)} · ${['Deneme', 'Salon ünitesi', 'Oda sensörü'][s.cihaz] || ''}</div>
     <div class="alanlar" style="margin-top:12px">
       <label>Ad<input id="oAd" maxlength="15" value="${esc(s.ad)}"></label>
       <label>Görev<select id="oRol">${[1, 2, 3, 4].map((r) => `<option value="${r}" ${r === s.rol ? 'selected' : ''}>${ROL[r]}</option>`).join('')}</select></label>
