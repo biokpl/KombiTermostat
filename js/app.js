@@ -7,8 +7,9 @@ import { program, programKirli } from './views/program.js';
 import { gaz } from './views/gaz.js';
 import { ayarlar, odaDuzenle } from './views/ayarlar.js';
 import { bugun, ekle } from './dogalgaz.js';
+import { bildirimTazele } from './bildirim.js';
 
-const SURUM = '1.0.3';
+const SURUM = '1.1.0';
 const SEKMELER = [['pano', 'Pano', 'pano', 'var(--tur)'], ['program', 'Program', 'program', 'var(--mav)'], ['gaz', 'Doğalgaz', 'gaz', 'var(--yes)'], ['ayarlar', 'Ayarlar', 'ayarlar', 'var(--mor)']];
 const GORUNUM = { pano, program, gaz, ayarlar };
 
@@ -120,6 +121,7 @@ async function basla() {
     if (st.bekleyenIstek && d?.ts > st.bekleyenIstek) st.bekleyenIstek = 0;
     ciz('durum');
   }, (e) => { if (e instanceof YetkiYok) toast('Yetki yok', 4000); ust(); }));
+  bildirimTazele();
   akislar.push(dinle('program', (p) => { st.program = p; ciz('program'); }));
   ciz();
   setInterval(async () => { await gecmisYukle().catch(() => {}); try { st.gunluk = { ...st.gunluk, ...(await oku('gunluk', `&orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${ekle(bugun(), -2)}"`)}`) || {}) }; } catch {} if (st.sekme === 'pano' || st.sekme === 'gaz') ciz('gecmis'); }, 600000);

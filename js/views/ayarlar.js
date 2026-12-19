@@ -3,6 +3,7 @@ import { $, $$, esc, derece, sure, toast, sayfaAc, sayfaKapat, ikon } from '../u
 import { gonder } from './pano.js';
 import { faturaListesi, faturaDugmeleri, faturaBagla } from './faturalar.js';
 import { oturum, cikisYap } from '../auth.js';
+import { destek, bildirimAcik, bildirimAc, bildirimKapat } from '../bildirim.js';
 
 const SICAK = [['konfor', 'Konfor'], ['eko', 'Eko'], ['gece', 'Gece'], ['sabit', 'Sabit mod'], ['tatil', 'Tatil'], ['donma', 'Donma koruması'], ['ust', 'Oda üst sınırı'], ['hist', 'Histerezis ±']];
 const TAM = [['min_yanma', 'En az yanma (dk)'], ['min_bekleme', 'En az bekleme (dk)'], ['saat_max', 'Saatte en çok çevrim'], ['max_surekli', 'Aralıksız en çok (dk)'], ['mola', 'Mola (dk)'], ['hizli_dk', 'Hızlı ısıt (dk)'], ['led', 'LED parlaklığı %'], ['sensor_dk', 'Sensör zaman aşımı (dk)']];
@@ -24,6 +25,10 @@ export function ayarlar(st, kok) {
       ${(d.s || []).length ? `<div class="liste">${d.s.map((s) => `<div class="el" data-i="${s.i}"><div class="bos"><b>${esc(s.ad)}</b><small>${ROL[s.rol] || ''} · ${derece(s.t)} °C · ${sure(s.yas)} önce${s.ofset ? ` · düzeltme ${derece(s.ofset)}` : ''}</small></div><span class="not" style="margin:0">›</span></div>`).join('')}</div>`
         : '<div class="not">Henüz oda sensörü yok.</div>'}
     </div>
+    <div class="k"><h2>Bildirimler</h2>
+      <div class="not" style="margin-top:0">Pil azalınca ya da bir odadan 30 dakika veri gelmeyince bu telefona haber verir.</div>
+      <div class="satir"><button class="btn yes" id="bild" disabled>…</button></div>
+    </div>
     <div class="k"><h2>Doğalgaz faturaları</h2>${faturaDugmeleri()}<div style="margin-top:12px">${faturaListesi(st)}</div></div>
     <div class="k"><h2>Hesap</h2>
       <div class="liste"><div class="el"><div class="bos"><b>${esc(oturum.user?.displayName || 'Google hesabı')}</b><small>${esc(oturum.user?.email || '')}</small></div><button class="btn" id="cikis">Çıkış</button></div></div>
@@ -40,6 +45,18 @@ export function ayarlar(st, kok) {
     gonder(st, 'ayar', v, 'Ayarlar gönderildi');
   };
   $$('.el[data-i]', kok).forEach((e) => e.onclick = () => st.odaDuzenle(+e.dataset.i));
+  const bd = $('#bild', kok);
+  const bildCiz = async () => {
+    const ac = await bildirimAcik();
+    bd.disabled = !destek(); bd.textContent = !destek() ? 'Bu tarayıcıda yok' : ac ? 'Bildirimleri kapat' : 'Bildirimleri aç'; bd.className = `btn ${ac ? '' : 'yes'}`;
+    bd.onclick = async () => {
+      bd.disabled = true;
+      try { if (ac) { await bildirimKapat(); toast('Bildirimler kapatıldı'); } else { await bildirimAc(); toast('Açıldı, birazdan deneme bildirimi gelecek', 4000); } }
+      catch (e) { toast(e.message || 'Olmadı', 4000); }
+      bildCiz();
+    };
+  };
+  bildCiz();
   $('#cikis', kok).onclick = async () => { if (confirm('Çıkış yapılsın mı?')) { await cikisYap(); location.reload(); } };
   faturaBagla(st, kok);
 }
