@@ -1,7 +1,7 @@
 // Çevrimdışı önbellek: yalnız uygulama dosyaları (Firebase verisi önbelleğe alınmaz).
 // Kod dosyaları önce ağdan (güncel sürüm), ağ yoksa önbellekten.
-const CACHE = 'kombi-v1.1.0';
-const ASSETS = ['./', './index.html', './manifest.json', './css/app.css', './icons/icon-192.png', './icons/icon-512.png',
+const CACHE = 'kombi-v1.1.1';
+const ASSETS = ['./', './index.html', './manifest.json', './css/app.css', './icons/icon-192.png', './icons/icon-512.png', './icons/bildirim-96.png',
   './js/app.js', './js/auth.js', './js/db.js', './js/ui.js', './js/dogalgaz.js', './js/fatura.js', './js/bildirim.js', './js/firebase-config.js',
   './js/views/pano.js', './js/views/program.js', './js/views/gaz.js', './js/views/ayarlar.js', './js/views/faturalar.js'];
 self.addEventListener('install', (e) => {
@@ -22,7 +22,7 @@ self.addEventListener('fetch', (e) => {
 // Bildirim: kombi ünitesi gönderir {b: başlık, m: metin, acil}
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data.json(); } catch { /* boş */ }
-  e.waitUntil(self.registration.showNotification(d.b || 'Kombi Termostat', { body: d.m || '', icon: './icons/icon-192.png', badge: './icons/icon-192.png', tag: d.b, renotify: true, requireInteraction: !!d.acil }));
+  e.waitUntil(self.registration.showNotification(d.b || 'Kombi Termostat', { body: d.m || '', icon: './icons/icon-192.png', badge: './icons/bildirim-96.png', tag: d.b, renotify: true, requireInteraction: !!d.acil }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

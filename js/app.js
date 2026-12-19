@@ -9,7 +9,7 @@ import { ayarlar, odaDuzenle } from './views/ayarlar.js';
 import { bugun, ekle } from './dogalgaz.js';
 import { bildirimTazele } from './bildirim.js';
 
-const SURUM = '1.1.0';
+const SURUM = '1.1.1';
 const SEKMELER = [['pano', 'Pano', 'pano', 'var(--tur)'], ['program', 'Program', 'program', 'var(--mav)'], ['gaz', 'Doğalgaz', 'gaz', 'var(--yes)'], ['ayarlar', 'Ayarlar', 'ayarlar', 'var(--mor)']];
 const GORUNUM = { pano, program, gaz, ayarlar };
 
