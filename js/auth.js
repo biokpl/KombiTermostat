@@ -11,7 +11,8 @@ export async function authBaslat(onDegisti) {
     const [appM, authM] = await Promise.all([import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-auth.js`)]);
     fa = authM;
     auth = fa.getAuth(appM.initializeApp(firebaseConfig));
-    fa.getRedirectResult(auth).catch((e) => { oturum.hata = e.code || String(e); });
+    // yönlendirmeli giriş yalnız istenmişse sorulur (sormak her açılışta ayrı bir giriş çerçevesi yükletip açılışı yavaşlatıyordu)
+    if (sessionStorage.getItem('yonlendirme')) { sessionStorage.removeItem('yonlendirme'); fa.getRedirectResult(auth).catch((e) => { oturum.hata = e.code || String(e); }); }
   } catch {
     oturum.hata = 'Giriş servisine ulaşılamadı';
     oturum.hazir = true;
@@ -42,7 +43,7 @@ export async function girisYap() {
   try {
     await fa.signInWithPopup(auth, p);
   } catch (e) {
-    if (/popup-blocked|operation-not-supported/.test(e.code || '')) await fa.signInWithRedirect(auth, p);
+    if (/popup-blocked|operation-not-supported/.test(e.code || '')) { sessionStorage.setItem('yonlendirme', '1'); await fa.signInWithRedirect(auth, p); }
     else if (!/popup-closed|cancelled-popup/.test(e.code || '')) throw e;
   }
 }

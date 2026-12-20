@@ -9,7 +9,7 @@ import { ayarlar, odaDuzenle } from './views/ayarlar.js';
 import { bugun, ekle } from './dogalgaz.js';
 import { bildirimTazele } from './bildirim.js';
 
-const SURUM = '1.1.1';
+const SURUM = '1.2.0';
 const SEKMELER = [['pano', 'Pano', 'pano', 'var(--tur)'], ['program', 'Program', 'program', 'var(--mav)'], ['gaz', 'Doğalgaz', 'gaz', 'var(--yes)'], ['ayarlar', 'Ayarlar', 'ayarlar', 'var(--mor)']];
 const GORUNUM = { pano, program, gaz, ayarlar };
 
@@ -20,6 +20,15 @@ const st = {
 st.ciz = (neden) => ciz(neden);
 st.odaDuzenle = (i) => odaDuzenle(st, i);
 const akislar = [];
+
+// Son görülen veri telefonda saklanır: uygulama açılır açılmaz onunla çizilir, taze veri gelince yenilenir.
+const ONBELLEK = 'kombiOnbellek';
+function onbellekYaz() {
+  try { localStorage.setItem(ONBELLEK, JSON.stringify({ durum: st.durum, program: st.program, faturalar: st.faturalar, gunluk: st.gunluk, sayac: st.sayac, gecmis24: st.gecmis24 })); } catch { /* yer yoksa geç */ }
+}
+function onbellekOku() {
+  try { const o = JSON.parse(localStorage.getItem(ONBELLEK) || 'null'); if (o) Object.assign(st, o); return !!o; } catch { return false; }
+}
 
 function ciz(neden) {
   const v = $('#view');
@@ -105,25 +114,30 @@ async function veriYukle() {
 
 async function basla() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  const onceden = onbellekOku();
+  if (onceden) { kabuk(); ciz(); }                               // giriş doğrulanırken son bilinen ekran
   let girisli = null;
   await authBaslat(() => {
     if (!!oturum.user !== girisli) location.reload();          // giriş / çıkış
     else akislar.forEach((a) => a.yenile());                      // jeton yenilendi
   });
   girisli = !!oturum.user;
-  if (!oturum.user) return girisEkrani(oturum.hata);
-  kabuk();
-  $('#view').innerHTML = '<div class="yukleniyor">Yükleniyor…</div>';
-  try { await veriYukle(); }
-  catch (e) { if (e instanceof YetkiYok) return erisimBekle(); toast(e.message || 'Veri alınamadı', 4000); }
+  if (!oturum.user) { localStorage.removeItem(ONBELLEK); return girisEkrani(oturum.hata); }
+  if (!onceden) { kabuk(); $('#view').innerHTML = '<div class="yukleniyor">Yükleniyor…</div>'; }
+  // canlı akışlar hemen başlar; faturalar/geçmiş arkadan gelir, ekranı bekletmez
   akislar.push(dinle('durum', (d) => {
     st.durum = d;
     if (st.bekleyenIstek && d?.ts > st.bekleyenIstek) st.bekleyenIstek = 0;
-    ciz('durum');
+    ciz('durum'); onbellekYaz();
   }, (e) => { if (e instanceof YetkiYok) toast('Yetki yok', 4000); ust(); }));
+  akislar.push(dinle('program', (p) => { st.program = p; ciz('program'); onbellekYaz(); }));
+  try { await veriYukle(); onbellekYaz(); }
+  catch (e) {
+    if (e instanceof YetkiYok) { akislar.forEach((a) => a.kapat()); localStorage.removeItem(ONBELLEK); return erisimBekle(); }
+    toast(e.message || 'Veri alınamadı', 4000);
+  }
   bildirimTazele();
-  akislar.push(dinle('program', (p) => { st.program = p; ciz('program'); }));
-  ciz();
+  ciz(onceden ? 'veri' : undefined);
   setInterval(async () => { await gecmisYukle().catch(() => {}); try { st.gunluk = { ...st.gunluk, ...(await oku('gunluk', `&orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${ekle(bugun(), -2)}"`)}`) || {}) }; } catch {} if (st.sekme === 'pano' || st.sekme === 'gaz') ciz('gecmis'); }, 600000);
   setInterval(ust, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { akislar.forEach((a) => a.yenile()); gecmisYukle().then(() => ciz('gecmis')).catch(() => {}); } });
