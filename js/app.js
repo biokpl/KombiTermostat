@@ -11,7 +11,7 @@ import { ayarlar, odaDuzenle } from './views/ayarlar.js';
 import { bugun, ekle } from './dogalgaz.js';
 import { bildirimTazele } from './bildirim.js';
 
-const SURUM = '1.3.0';
+const SURUM = '1.3.1';
 const SEKMELER = [['pano', 'Ev', 'pano', 'var(--tur)'], ['program', 'Program', 'program', 'var(--mav)'], ['rapor', 'Rapor', 'rapor', 'var(--sar)'], ['gaz', 'Doğalgaz', 'gaz', 'var(--yes)'], ['ayarlar', 'Ayarlar', 'ayarlar', 'var(--mor)']];
 const GORUNUM = { pano, program, rapor, gaz, ayarlar };
 
@@ -37,9 +37,12 @@ function ciz(neden) {
   const v = $('#view');
   // kullanıcı form doldururken / program boyarken arkadan gelen veri ekranı bozmasın
   if (neden && (st.sekme === 'ayarlar' || (st.sekme === 'program' && (neden !== 'program' || programKirli())))) { ust(); return; }
-  if (neden && st.sekme === 'rapor' && neden !== 'veri') { ust(); return; }                  // rapor kendi verisini çeker
+  if (neden && st.sekme === 'rapor') { ust(); return; }                                      // rapor kendi verisini çeker
   if (neden && $('#perde')) { ust(); return; }                                               // açık alt sayfa varken alttakini yeniden çizme
+  if (!neden) { v.classList.add('anim'); clearTimeout(v._anim); v._anim = setTimeout(() => v.classList.remove('anim'), 600); }
+  const y = window.scrollY;
   GORUNUM[st.sekme]?.(st, v);
+  if (neden && window.scrollY !== y) window.scrollTo(0, y);                                  // yenilemede kaydırma yerinde kalsın
   ust();
 }
 
