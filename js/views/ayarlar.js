@@ -1,6 +1,8 @@
 // Ayarlar: sıcaklıklar ve koruma, odalar, faturalar, hesap, bağlantı bilgisi
-import { $, $$, esc, derece, sure, toast, sayfaAc, sayfaKapat, ikon } from '../ui.js';
-import { gonder } from './pano.js';
+import { $, $$, esc, derece, sure, toast, sayfaAc, sayfaKapat, ikon, sayiTR, pilIkon, sinyalIkon, anahtar } from '../ui.js';
+import { gonder, ODA_RENK } from './pano.js';
+import { zamanGrafik, grafikBagla } from '../grafik.js';
+import { havaAralik } from '../hava.js';
 import { faturaListesi, faturaDugmeleri, faturaBagla } from './faturalar.js';
 import { oturum, cikisYap } from '../auth.js';
 import { destek, bildirimAcik, bildirimAc, bildirimKapat } from '../bildirim.js';
@@ -11,8 +13,22 @@ const ROL = ['', 'Salon (gündüz kararı)', 'Yatak odası', 'Çocuk odası (gec
 let formDolu = false;
 
 export function ayarlar(st, kok) {
-  const d = st.durum || {}, a = d.a || {};
+  const d = st.durum || {}, a = d.a || {}, a2 = d.a2;
   kok.innerHTML = `
+    <div class="k"><h2>Akıllı özellikler</h2>
+      ${a2 ? `<div class="liste akilli">
+        <div class="el"><span class="el-ik mav">${ikon('pencere', 20)}</span><div class="bos"><b>Açık pencere algılama</b><small>Karar veren odada sıcaklık 12 dk içinde ${derece(a2.pencere_dusus)} °C düşerse ısıtma ${a2.pencere_dk} dk durur ve haber verir. Başka odadaysa yalnız haber verir.</small></div>${anahtar('swPencere', a2.pencere)}</div>
+        <div class="el"><span class="el-ik tur">${ikon('roket', 20)}</span><div class="bos"><b>Erken ısıtma</b><small>Daha sıcak bir program dilimi yaklaşınca (en çok ${a2.erken_max} dk önce) ev o saatte hazır olsun diye erken yakar.</small></div>${anahtar('swErken', a2.erken)}</div>
+      </div>
+      <div class="alanlar" id="akilliAlan" style="margin-top:12px">
+        <label>Pencere: düşüş (°C)<input name="pencere_dusus" inputmode="decimal" value="${derece(a2.pencere_dusus)}"></label>
+        <label>Pencere: bekleme (dk)<input name="pencere_dk" inputmode="numeric" value="${a2.pencere_dk}"></label>
+        <label>Erken ısıtma: en çok (dk)<input name="erken_max" inputmode="numeric" value="${a2.erken_max}"></label>
+      </div>
+      <div class="not">${a2.hiz_n ? `Öğrenilen ısınma hızı: ev saatte yaklaşık <b>${sayiTR(a2.hiz / 100, 1)} °C</b> ısınıyor (${a2.hiz_n} yanmadan). Erken ısıtma ve "hedefte" tahmini bununla hesaplanır.` : `Isınma hızı henüz öğrenilmedi; şimdilik saatte ${sayiTR(a2.hiz / 100, 1)} °C varsayılıyor. Kombi hedefe ulaşarak birkaç kez yandıktan sonra kendisi öğrenir.`}</div>
+      <div class="satir"><button class="btn yes" id="akilliKaydet">Kaydet</button></div>`
+      : '<div class="not">Kombi ünitesi yazılımı 1.5.0 ve üstünde görünür.</div>'}
+    </div>
     <div class="k"><h2>Sıcaklıklar <small>°C</small></h2>
       <div class="alanlar" id="sicak">${SICAK.map(([k, ad]) => `<label>${ad}<input name="${k}" inputmode="decimal" value="${a[k] != null ? derece(a[k]) : ''}"></label>`).join('')}</div>
     </div>
@@ -45,6 +61,14 @@ export function ayarlar(st, kok) {
     gonder(st, 'ayar', v, 'Ayarlar gönderildi');
   };
   $$('.el[data-i]', kok).forEach((e) => e.onclick = () => st.odaDuzenle(+e.dataset.i));
+  if (a2) {
+    $$('.anahtar', kok).forEach((b) => b.onclick = () => { b.classList.toggle('acik'); b.setAttribute('aria-checked', b.classList.contains('acik')); });
+    $('#akilliKaydet', kok).onclick = () => {
+      const v = { pencere: $('#swPencere', kok).classList.contains('acik') ? '1' : '0', erken: $('#swErken', kok).classList.contains('acik') ? '1' : '0' };
+      $$('#akilliAlan input', kok).forEach((i) => { const x = i.value.trim(); if (x !== '') v[i.name] = x.replace('.', ','); });
+      gonder(st, 'ayar', v, 'Akıllı özellikler gönderildi');
+    };
+  }
   const bd = $('#bild', kok);
   const bildCiz = async () => {
     const ac = await bildirimAcik();
@@ -62,18 +86,39 @@ export function ayarlar(st, kok) {
 }
 
 export function odaDuzenle(st, i) {
-  const s = (st.durum?.s || []).find((x) => x.i === i);
+  const d = st.durum || {}, s = (d.s || []).find((x) => x.i === i);
   if (!s) return;
-  sayfaAc(`<h3>${esc(s.ad)}</h3><div class="not">Cihaz ${esc(s.mac)} · ${['Deneme', 'Salon ünitesi', 'Oda sensörü'][s.cihaz] || ''}</div>
-    <div class="alanlar" style="margin-top:12px">
+  const renk = ODA_RENK[s.rol] || ODA_RENK[0];
+  const liste = st.gecmis24 || [], simdi = Date.now(), bas = simdi - 864e5;
+  const deg = liste.map((k) => k.o?.[i]).filter((v) => v != null);
+  const karar = d.ref_ad === s.ad;
+  sayfaAc(`
+    <div class="oda-bas" style="--oda:${renk}"><div><h3>${esc(s.ad)}</h3><div class="not" style="margin:2px 0 0">${ROL[s.rol] || ''}${karar ? ' · şu an kararı veren oda' : ''}</div></div>
+      <div class="oda-bas-t">${derece(s.t)}<sup>°</sup></div></div>
+    ${zamanGrafik({ bas, bit: simdi, kayitlar: liste, hava: havaAralik(bas, simdi), hedef: karar, yanma: true, seriler: [{ ad: s.ad, renk, al: (k) => k.o?.[i] ?? null }], H: 180 })}
+    <div class="ist" style="margin-top:10px">
+      <div><span>24 saat</span><b>${deg.length ? `${derece(Math.min(...deg))}–${derece(Math.max(...deg))}°` : '–'}</b><em>en düşük – en yüksek</em></div>
+      <div><span>Pil</span><b class="ikonlu-b">${s.pil && s.pily >= 0 ? `${pilIkon(s.pily, 20)} %${s.pily}` : '–'}</b><em>${s.pil ? `${sayiTR(s.pil / 1000, 2)} V` : ''}</em></div>
+      <div><span>Sinyal</span><b class="ikonlu-b">${sinyalIkon(s.rssi, 18)} ${s.rssi || '–'}</b><em>dBm · ${sure(s.yas)} önce</em></div>
+    </div>
+    <h4>Ayarlar</h4>
+    <div class="not" style="margin-top:0">Cihaz ${esc(s.mac)} · ${['Deneme', 'Salon ünitesi', 'Oda sensörü'][s.cihaz] || ''}</div>
+    <div class="alanlar" style="margin-top:10px">
       <label>Ad<input id="oAd" maxlength="15" value="${esc(s.ad)}"></label>
       <label>Görev<select id="oRol">${[1, 2, 3, 4].map((r) => `<option value="${r}" ${r === s.rol ? 'selected' : ''}>${ROL[r]}</option>`).join('')}</select></label>
-      <label>Düzeltme (°C)<input id="oOf" inputmode="decimal" value="${derece(s.ofset)}"></label>
+      <label>Sıcaklık düzeltme (°C)<input id="oOf" inputmode="decimal" value="${derece(s.ofset)}"></label>
+      <label>Pil düzeltme (V)<input id="oPk" inputmode="decimal" value="${s.pilk != null ? sayiTR(s.pilk / 1000, 2) : ''}"></label>
     </div>
-    <div class="not">Düzeltme: sensör gerçeğe göre fazla gösteriyorsa eksi yaz (ör. −0,5).</div>
+    <div class="not">Sıcaklık: sensör gerçeğe göre fazla gösteriyorsa eksi yaz (ör. −0,5). Pil: multimetreyle ölçtüğün değer ile sensörün ham okuması arasındaki fark (ör. 0,05).</div>
     <div class="satir"><button class="btn kir" id="oSil">${ikon('sil', 18)} Sil</button><button class="btn" id="oVaz">Vazgeç</button><button class="btn yes" id="oKay">Kaydet</button></div>`, (k) => {
+    grafikBagla(k);
     $('#oVaz', k).onclick = sayfaKapat;
-    $('#oKay', k).onclick = () => { sayfaKapat(); gonder(st, 'sensor', { i: String(i), ad: $('#oAd', k).value.trim(), rol: $('#oRol', k).value, ofset: $('#oOf', k).value.replace('−', '-').replace('.', ',') }, 'Oda ayarı gönderildi'); };
+    $('#oKay', k).onclick = () => {
+      const v = { i: String(i), ad: $('#oAd', k).value.trim(), rol: $('#oRol', k).value, ofset: $('#oOf', k).value.replace('−', '-').replace('.', ',') };
+      const pk = $('#oPk', k).value.trim().replace('−', '-').replace(',', '.');
+      if (pk !== '' && Number.isFinite(+pk)) v.pilk = String(Math.round(+pk * 1000));
+      sayfaKapat(); gonder(st, 'sensor', v, 'Oda ayarı gönderildi');
+    };
     $('#oSil', k).onclick = () => { if (confirm('Bu oda sensörü silinsin mi? Açık kalırsa bir sonraki ölçümde yeniden eklenir.')) { sayfaKapat(); gonder(st, 'sensor', { i: String(i), sil: '1' }, 'Silme gönderildi'); } };
   });
 }

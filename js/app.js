@@ -1,22 +1,25 @@
 // Kombi Termostat — uygulama kabuğu: giriş, veri akışları, sekmeler
 import { authBaslat, oturum, girisYap, googleDugmesi } from './auth.js';
 import { oku, yaz, dinle, YetkiYok } from './db.js';
-import { $, $$, esc, toast, ikon, sure } from './ui.js';
+import { $, $$, esc, toast, ikon, sure, sayiTR } from './ui.js';
 import { pano, yasHesap } from './views/pano.js';
 import { program, programKirli } from './views/program.js';
 import { gaz } from './views/gaz.js';
+import { rapor } from './views/rapor.js';
+import { hava, havaYukle, havaAd } from './hava.js';
 import { ayarlar, odaDuzenle } from './views/ayarlar.js';
 import { bugun, ekle } from './dogalgaz.js';
 import { bildirimTazele } from './bildirim.js';
 
-const SURUM = '1.2.0';
-const SEKMELER = [['pano', 'Pano', 'pano', 'var(--tur)'], ['program', 'Program', 'program', 'var(--mav)'], ['gaz', 'Doğalgaz', 'gaz', 'var(--yes)'], ['ayarlar', 'Ayarlar', 'ayarlar', 'var(--mor)']];
-const GORUNUM = { pano, program, gaz, ayarlar };
+const SURUM = '1.3.0';
+const SEKMELER = [['pano', 'Ev', 'pano', 'var(--tur)'], ['program', 'Program', 'program', 'var(--mav)'], ['rapor', 'Rapor', 'rapor', 'var(--sar)'], ['gaz', 'Doğalgaz', 'gaz', 'var(--yes)'], ['ayarlar', 'Ayarlar', 'ayarlar', 'var(--mor)']];
+const GORUNUM = { pano, program, rapor, gaz, ayarlar };
 
 const st = {
-  surum: SURUM, sekme: localStorage.getItem('sekme') || 'pano',
+  surum: SURUM, sekme: new URLSearchParams(location.search).get('sekme') || localStorage.getItem('sekme') || 'pano',
   durum: null, program: null, faturalar: {}, gunluk: {}, sayac: {}, gecmis24: [], bekleyenIstek: 0,
 };
+if (!GORUNUM[st.sekme]) st.sekme = 'pano';
 st.ciz = (neden) => ciz(neden);
 st.odaDuzenle = (i) => odaDuzenle(st, i);
 const akislar = [];
@@ -34,7 +37,8 @@ function ciz(neden) {
   const v = $('#view');
   // kullanıcı form doldururken / program boyarken arkadan gelen veri ekranı bozmasın
   if (neden && (st.sekme === 'ayarlar' || (st.sekme === 'program' && (neden !== 'program' || programKirli())))) { ust(); return; }
-  if (neden && st.sekme === 'ayarlar' && v.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') { ust(); return; }
+  if (neden && st.sekme === 'rapor' && neden !== 'veri') { ust(); return; }                  // rapor kendi verisini çeker
+  if (neden && $('#perde')) { ust(); return; }                                               // açık alt sayfa varken alttakini yeniden çizme
   GORUNUM[st.sekme]?.(st, v);
   ust();
 }
@@ -45,14 +49,20 @@ function ust() {
   const yas = yasHesap(d);
   n.className = `nokta ${!d ? '' : yas < 180 ? 'on' : yas < 900 ? 'uy' : 'off'}`;
   t.textContent = !d ? 'bağlanıyor…' : yas < 180 ? (d.role ? 'kombi yanıyor' : 'çevrimiçi') : `${sure(yas)} önce görüldü`;
+  const h = $('#hava');
+  if (h) {
+    const [ik, ad] = havaAd(hava.kod, hava.gunduz);
+    h.innerHTML = hava.simdi == null ? '' : `${ikon(ik, 22)}<div><b>${sayiTR(hava.simdi, 0)}°</b><small>${esc(ad)}</small></div>`;
+  }
 }
+const SELAM = () => { const s = new Date().getHours(); return s < 6 ? 'İyi geceler' : s < 12 ? 'Günaydın' : s < 18 ? 'İyi günler' : 'İyi akşamlar'; };
 
 function kabuk() {
   document.body.innerHTML = `
     <div class="app">
-      <header><div class="logo">${ikon('alev', 20).replace('currentColor', '#fff')}</div>
-        <div><h1>Kombi Termostat</h1><div class="alt"><span class="nokta" id="durumNokta"></span><span id="durumYazi">bağlanıyor…</span></div></div>
-        <div class="bos"></div></header>
+      <header>
+        <div class="bas-yazi"><div class="selam">${SELAM()}</div><h1>Kombi Termostat</h1><div class="alt"><span class="nokta" id="durumNokta"></span><span id="durumYazi">bağlanıyor…</span></div></div>
+        <div class="bos"></div><div class="hava-cip" id="hava"></div></header>
       <main id="view"></main>
     </div>
     <nav><div class="sec">${SEKMELER.map(([k, ad, ik, r]) => `<button data-sekme="${k}" style="--r:${r}" class="${st.sekme === k ? 's' : ''}">${ikon(ik, 22)}${ad}</button>`).join('')}</div></nav>
@@ -99,7 +109,7 @@ async function gecmisYukle() {
   for (const [gun, kayit] of [[d, g1], [b, g2]]) {
     for (const [hhmm, v] of Object.entries(kayit || {})) {
       const t = new Date(+gun.slice(0, 4), +gun.slice(5, 7) - 1, +gun.slice(8, 10), +hhmm.slice(0, 2), +hhmm.slice(2, 4)).getTime();
-      if (t >= sinir) liste.push({ t, r: v.r ?? null, h: v.h ?? null, y: v.y || 0 });
+      if (t >= sinir) liste.push({ t, r: v.r ?? null, h: v.h ?? null, y: v.y || 0, o: v.o || null });
     }
   }
   st.gecmis24 = liste.sort((a, b2) => a.t - b2.t);
@@ -138,6 +148,8 @@ async function basla() {
   }
   bildirimTazele();
   ciz(onceden ? 'veri' : undefined);
+  const havaTazele = () => havaYukle().then(() => { ust(); if (st.sekme === 'pano' || st.sekme === 'rapor') ciz('veri'); }).catch(() => {});
+  havaTazele(); setInterval(havaTazele, 30 * 6e4);
   setInterval(async () => { await gecmisYukle().catch(() => {}); try { st.gunluk = { ...st.gunluk, ...(await oku('gunluk', `&orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${ekle(bugun(), -2)}"`)}`) || {}) }; } catch {} if (st.sekme === 'pano' || st.sekme === 'gaz') ciz('gecmis'); }, 600000);
   setInterval(ust, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { akislar.forEach((a) => a.yenile()); gecmisYukle().then(() => ciz('gecmis')).catch(() => {}); } });
