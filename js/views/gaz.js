@@ -1,70 +1,68 @@
-// Doğalgaz: bu ayın kademe durumu, ay ay tüketim ve limit, tahminin dayanağı
-import { $, esc, sayiTR, ikon } from '../ui.js';
+// Doğalgaz: bu ayın kademe durumu, aylık tüketim, faturalar
+import { $, esc, sayiTR, ikon, sayfaAc } from '../ui.js';
 import { hesapla, ayAdi, bugun, AYLAR, K2_ORAN, ekle } from '../dogalgaz.js';
-import { faturaListesi, faturaDugmeleri, faturaBagla, sayacFormu } from './faturalar.js';
+import { faturaBolumu, faturaBagla } from './faturalar.js';
 
 const tarihK = (g) => `${+g.slice(8, 10)} ${AYLAR[+g.slice(5, 7) - 1].slice(0, 3)}`;
+const durumRenk = (a) => a.asar ? '#ff5d5d' : a.oranYuzde >= 85 ? '#f2c94c' : '#3ecf8e';
+const durumEtiketi = (a) => a.asar ? '<span class="etiket k2">2. kademe</span>' : a.oranYuzde >= 85 ? '<span class="etiket risk">sınıra yakın</span>' : '<span class="etiket k1">1. kademe</span>';
 
-function durumEtiketi(a) {
-  if (a.asar) return '<span class="etiket k2">2. kademe</span>';
-  if (a.oranYuzde >= 85) return '<span class="etiket risk">sınıra yakın</span>';
-  return '<span class="etiket k1">1. kademe</span>';
+// Yarım daire gösterge: dolu kısım bugüne kadar, soluk kısım ay sonu tahmini
+function gosterge(a) {
+  const R = 120, L = Math.PI * R, renk = durumRenk(a), oran = (v) => Math.max(0, Math.min(1, v / a.limit));
+  const yay = (o, op) => o <= 0.004 ? '' : `<path d="M30 146A${R} ${R} 0 0 1 270 146" stroke="${renk}" stroke-opacity="${op}" stroke-dasharray="${o * L} ${L * 2}" class="gs"/>`;
+  return `<div class="gosterge"><svg viewBox="0 0 300 160" role="img" aria-label="Sınırın yüzde ${sayiTR(a.oranYuzde, 0)} kadarı"><path d="M30 146A${R} ${R} 0 0 1 270 146" class="gs gs-z"/>${yay(oran(a.toplam), .32)}${yay(oran(a.kesin + a.tahmin0), 1)}</svg>
+    <div><span>Ay sonu tahmini</span><b>${sayiTR(a.toplam, 0)}<small> sm³</small></b><em>sınır ${sayiTR(a.limit, 0)} sm³</em></div></div>`;
+}
+
+// Aylık sütunlar: sütun tüketim, kısa çizgi o ayın sınırı; dokununca ayrıntı
+function ayGrafik(l) {
+  const W = 360, H = 176, ust = 20, alt = 22, bw = W / l.length, max = Math.max(1, ...l.map((x) => Math.max(x.toplam, x.limit))) * 1.04;
+  const y = (v) => ust + (H - ust - alt) * (1 - v / max);
+  return `<div class="cubuk"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Aylık doğalgaz tüketimi ve sınırlar">${l.map((x, i) => {
+    const w = Math.min(26, bw * .58), cx = i * bw + bw / 2, yy = y(x.toplam), h = Math.max(2, H - alt - yy), c = durumRenk(x), ys = y(x.limit), yv = ys < yy + 3 && ys > yy - 18 ? ys - 5 : yy - 5;   // sayı sınır çizgisine binmesin
+    return `<g data-ay="${x.ay}" style="cursor:pointer"><rect x="${i * bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>
+      <rect x="${cx - w / 2}" y="${H - alt - h}" width="${w}" height="${h}" rx="${Math.min(6, h / 2)}" fill="${c}" opacity="${x.tamKesin ? .9 : .38}"/>
+      <path d="M${cx - w / 2 - 3} ${y(x.limit)}h${w + 6}" class="ay-sinir"/>
+      <text x="${cx}" y="${yv}" class="ay-v" text-anchor="middle">${sayiTR(x.toplam, 0)}</text>
+      <text x="${cx}" y="${H - 6}" class="eks" text-anchor="middle">${AYLAR[+x.ay.slice(5, 7) - 1].slice(0, 3)}</text></g>`;
+  }).join('')}</svg></div>`;
 }
 
 export function gaz(st, kok) {
-  const gunluk = st.gunluk || {}, faturalar = Object.values(st.faturalar || {});
-  const r = hesapla({ faturalar, gunluk, sayac: st.sayac || {} });
-  const a = r.buAy, m = r.model;
-  const acik = r.donemler.find((d) => !d.kesin && d.ilk <= bugun() && bugun() < d.son);
-  const bugunG = bugun();
-  let ana = '<div class="not">Hesap için en az bir fatura gerekli.</div>';
-  if (a) {
-    const kesinY = Math.min(100, (a.kesin + a.tahmin0) / a.limit * 100), topY = Math.min(100, a.oranYuzde);
-    const renk = a.asar ? 'var(--kir)' : a.oranYuzde >= 85 ? 'var(--sar)' : 'var(--yes)';
-    const butceMetin = a.butce == null ? ''
-      : a.butce <= 0 ? `<div class="uyari kir">Bu ayın sınırı tahminen <b>aşıldı</b>: ${AYLAR[+a.ay.slice(5, 7) - 1]} tüketiminin tamamı 2. kademeden faturalanır.</div>`
-      : `<div class="uyari ${a.asar ? 'kir' : a.oranYuzde >= 85 ? '' : 'yes'}">1. kademede kalmak için kalan günlerde <b>günde en çok ${sayiTR(a.butce, 2)} sm³</b> kullanılabilir. Şu anki tahmin günde <b>${sayiTR(m.gunlukTahmin, 2)} sm³</b>.</div>`;
-    ana = `
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px">
-        <div><div class="not" style="margin:0">${ayAdi(a.ay)} · tahmini tüketim</div>
-          <div class="buyuk">${sayiTR(a.toplam, 1)}<small> / ${sayiTR(a.limit, 2)} sm³</small></div></div>
-        <div style="text-align:right">${durumEtiketi(a)}<div class="not" style="margin-top:6px">%${sayiTR(a.oranYuzde, 0)}</div></div>
-      </div>
-      <div class="olcer"><i style="width:${topY}%;background:${renk};opacity:.35"></i><i class="tah" style="width:${topY}%"></i><i style="width:${kesinY}%;background:${renk}"></i></div>
-      <div class="lejant"><span><i style="background:${renk}"></i>bugüne kadar</span><span><i style="background:${renk};opacity:.35"></i>ay sonuna tahmin</span><span>sınır: günde ${sayiTR(a.limit / new Date(+a.ay.slice(0, 4), +a.ay.slice(5, 7), 0).getDate(), 2)} sm³</span></div>
-      ${butceMetin}
-      <div class="ist">
-        <div><span>Tahmini tutar</span><b>${sayiTR(a.tl, 0)} ₺</b><em> KDV dahil</em></div>
-        <div><span>${a.asar ? '1. kademede kalsaydı' : '2. kademeye geçseydi'}</span><b>${sayiTR(a.asar ? a.tlK1 : a.tlK1 * K2_ORAN, 0)} ₺</b></div>
-      </div>`;
-  }
+  const r = hesapla({ faturalar: Object.values(st.faturalar || {}), gunluk: st.gunluk || {}, sayac: st.sayac || {} });
+  const a = r.buAy, m = r.model, b = bugun();
+  const acik = r.donemler.find((d) => !d.kesin && d.ilk <= b && b < d.son);
+  if (!a) { kok.innerHTML = faturaBolumu(st); return faturaBagla(st, kok); }
 
-  const gelecekAy = ekle(bugunG, 31).slice(0, 7);
-  const satirlar = r.aylar.filter((x) => x.ay <= gelecekAy).slice(-14).reverse().map((x) => `
-    <tr class="${x.tamKesin ? '' : 'tahmin'}"><td>${ayAdi(x.ay)}${x.tamKesin ? '' : ' *'}</td><td>${sayiTR(x.toplam, 1)}</td><td>${sayiTR(x.limit, 0)}</td><td>%${sayiTR(x.oranYuzde, 0)}</td><td>${durumEtiketi(x)}</td></tr>`).join('');
+  const mesaj = a.butce == null ? '' : a.butce <= 0
+    ? `<div class="uyari kir">${ikon('uyari', 18)}<div>Bu ayın sınırı tahminen <b>aşıldı</b>. Ayın tüketiminin tamamı 2. kademeden faturalanır.</div></div>`
+    : `<div class="uyari ${a.asar ? 'kir' : a.oranYuzde >= 85 ? '' : 'yes'}">${ikon(a.asar || a.oranYuzde >= 85 ? 'uyari' : 'onay', 18)}<div>1. kademede kalmak için günde en çok <b>${sayiTR(a.butce, 1)} sm³</b> kullanabilirsin. Şu anki gidiş günde <b>${sayiTR(m.gunlukTahmin, 1)} sm³</b>.</div></div>`;
+  const aylar = r.aylar.filter((x) => x.ay <= ekle(b, 31).slice(0, 7)).slice(-7);
+  const eksik = acik && !acik.okuma && acik.tabanGun;
 
   kok.innerHTML = `
-    <div class="k"><h2>Bu ay</h2>${ana}</div>
-    ${acik ? `<div class="k"><h2>Açık okuma dönemi</h2>
-      <div class="not" style="margin-top:0">${tarihK(acik.ilk)} – ~${tarihK(acik.son)} (sonraki okuma tahmini). Bu dönemin tüketimi BOTAŞ kuralına göre aylara gün sayısıyla bölünür.</div>
-      <div class="ist" style="margin-top:10px">
-        <div><span>Bugüne kadar</span><b>${sayiTR(acik.bilinen, 1)}</b><em> sm³</em></div>
-        <div><span>Dönem sonuna tahmin</span><b>${sayiTR(acik.bilinen + acik.gelecekGunSayisi * m.gunlukTahmin, 1)}</b><em> sm³</em></div>
-      </div>
-      <div class="satir"><button class="btn" id="sayacBtn">Sayaç okuması ekle (isteğe bağlı)</button></div>
-      ${acik.okuma ? `<div class="not">${tarihK(acik.okuma)} sayaç okuması hesaba katıldı.</div>`
-        : acik.tabanGun ? `<div class="uyari mav">Bu dönemin ${acik.tabanGun} günü kombi ünitesi ölçmeye başlamadan önce; o günler son faturadaki ortalamayla (günde ${sayiTR(m.taban, 2)} sm³) hesaplandı. O günlerde ısıtma yaptıysan tahmin düşük kalır: sayaç okumasını girersen kesinleşir.</div>` : ''}
-    </div>` : ''}
-    <div class="k"><h2>Aylar <small>sm³</small></h2>
-      <table><thead><tr><th>Ay</th><th>Tüketim</th><th>Sınır</th><th>Oran</th><th></th></tr></thead><tbody>${satirlar}</tbody></table>
-      <div class="not">* tahmin. Faturalı aylar kesin (dönem tüketimi aylara gün sayısıyla bölünerek).</div>
-    </div>
-    <div class="k"><h2>Tahmin nasıl yapılıyor</h2>
-      <div class="not" style="margin-top:0">Günlük tüketim = <b>${sayiTR(m.taban, 2)} sm³</b> (sıcak su + ocak, ${esc(m.tabanKaynak)}) + <b>${sayiTR(m.oran, 2)} sm³</b> × kombinin ısıtmada yandığı saat (${esc(m.kaynak)}${m.olculenSayisi ? '' : '; kombi ünitesinin ölçtüğü bir fatura dönemi tamamlanınca kendiliğinden ayarlanır'}).
-      Son ${m.gunSayisiVeri || 0} günün ortalama yanma süresi <b>${sayiTR(m.ortSaat, 1)} saat</b>.</div>
-      <div class="not">Sınırlar: BOTAŞ İstanbul konut aylık limitleri. Fiyat: son faturadaki birim fiyat ${sayiTR(r.fiyat, 4)} TL/kWh + %20 KDV; 2. kademe ≈ 1,53 katı.</div>
-    </div>
-    <div class="k"><h2>Faturalar</h2>${faturaDugmeleri()}<div style="margin-top:12px">${faturaListesi(st)}</div></div>`;
-  $('#sayacBtn', kok)?.addEventListener('click', () => sayacFormu(st));
+    <section class="k gaz-ana"><h2>${ayAdi(a.ay)} ${durumEtiketi(a)}</h2>
+      ${gosterge(a)}
+      <div class="uclu"><div><span>Bugüne kadar</span><b>${sayiTR(a.kesin + a.tahmin0, 1)}</b><em>sm³</em></div><div><span>Tahmini tutar</span><b>${sayiTR(a.tl, 0)} ₺</b><em>KDV dahil</em></div><div><span>${a.asar ? '1. kademede' : '2. kademede'}</span><b>${sayiTR(a.asar ? a.tlK1 : a.tlK1 * K2_ORAN, 0)} ₺</b><em>olurdu</em></div></div>
+      ${mesaj}
+    </section>
+    <section class="k"><h2>Aylık tüketim <small>sm³</small></h2>
+      ${ayGrafik(aylar)}
+      <div class="lejant"><span><i style="background:#eef2f7"></i>1. kademe sınırı</span><span><i style="background:rgba(62,207,142,.38);height:9px;width:9px;border-radius:3px"></i>soluk: tahmin</span></div>
+    </section>
+    ${faturaBolumu(st)}
+    <section class="ag"><div class="ag-ic"><button class="as" id="gNasil"><span class="as-ik" style="--t:#5aa9ff">${ikon('bilgi', 19)}</span><span class="as-y"><b>Tahmin nasıl yapılıyor</b><small>${eksik ? `${acik.tabanGun} gün ölçülmeden hesaplandı` : 'Kademe sınırları ve hesap yöntemi'}</small></span>${ikon('sag', 17, 'class="as-ok"')}</button></div></section>`;
+
+  kok.querySelectorAll('[data-ay]').forEach((g) => g.addEventListener('click', () => {
+    const x = r.aylar.find((y) => y.ay === g.dataset.ay);
+    sayfaAc(`<h3>${ayAdi(x.ay)}</h3><dl class="bilgi"><div><dt>Tüketim</dt><dd>${sayiTR(x.toplam, 1)} sm³</dd></div><div><dt>1. kademe sınırı</dt><dd>${sayiTR(x.limit, 1)} sm³</dd></div><div><dt>Sınıra oranı</dt><dd>%${sayiTR(x.oranYuzde, 0)}</dd></div><div><dt>Kademe</dt><dd>${durumEtiketi(x)}</dd></div></dl>
+      <div class="not">${x.tamKesin ? 'Faturadan geldi. Dönem tüketimi aylara gün sayısıyla bölünür.' : 'Bu ayın tamamı ya da bir kısmı tahmindir.'}</div>`);
+  }));
+  $('#gNasil', kok).onclick = () => sayfaAc(`<h3>Tahmin nasıl yapılıyor</h3>
+    <dl class="bilgi"><div><dt>Sıcak su ve ocak</dt><dd>günde ${sayiTR(m.taban, 2)} sm³</dd></div><div><dt>Kombi ısıtırken</dt><dd>saatte ${sayiTR(m.oran, 2)} sm³</dd></div><div><dt>Son günlerin ortalama yanması</dt><dd>günde ${sayiTR(m.ortSaat, 1)} saat</dd></div><div><dt>Birim fiyat</dt><dd>${sayiTR(r.fiyat, 4)} TL/kWh + KDV</dd></div>
+      ${acik ? `<div><dt>Açık okuma dönemi</dt><dd>${tarihK(acik.ilk)} – ~${tarihK(acik.son)}</dd></div><div><dt>Dönem sonuna tahmin</dt><dd>${sayiTR(acik.bilinen + acik.gelecekGunSayisi * m.gunlukTahmin, 1)} sm³</dd></div>` : ''}</dl>
+    ${eksik ? `<div class="uyari mav">${ikon('bilgi', 18)}<div>Bu dönemin ${acik.tabanGun} günü kombi ünitesi ölçmeye başlamadan önceydi. O günler son faturadaki ortalamayla hesaplandı, ısıtma yaptıysan tahmin düşük kalır. Sayaç okuması eklersen düzelir.</div></div>` : ''}
+    <div class="not">Taban tüketim: ${esc(m.tabanKaynak)}. Isıtma tüketimi: ${esc(m.kaynak)}. Sınırlar BOTAŞ'ın İstanbul konut aylık limitleridir; 2. kademe birim fiyatı yaklaşık 1,53 katıdır.</div>`);
   faturaBagla(st, kok);
 }

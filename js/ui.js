@@ -58,6 +58,10 @@ const IK = {
   kapat: `<path ${C} d="M7 7l10 10M17 7 7 17"/>`,
   sol: `<path ${C} d="m14.5 6-6 6 6 6"/>`,
   sag: `<path ${C} d="m9.5 6 6 6-6 6"/>`,
+  kopya: `<rect ${C} x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path ${C} d="M15.5 5.5a2 2 0 0 0-2-2h-7a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2"/>`,
+  ampul: `<path ${C} d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.7 10.7c.6.5.9 1.1.9 1.8h5.6c0-.7.3-1.3.9-1.8A6 6 0 0 0 12 3.5z"/>`,
+  wifi: `<path ${C} d="M3.5 9.5a12.5 12.5 0 0 1 17 0M6.5 13a8 8 0 0 1 11 0M9.5 16.3a3.7 3.7 0 0 1 5 0"/><path ${C} d="M12 19.3v.1"/>`,
+  fatura: `<path ${C} d="M6 3.5h12v17l-2.4-1.6-1.8 1.6-1.8-1.6-1.8 1.6-1.8-1.6L6 20.5z"/><path ${C} d="M9 8.5h6M9 12h6"/>`,
   onay: `<path ${C} d="m5 12.5 4.5 4.5L19 7.5"/>`,
   bilgi: `<circle ${C} cx="12" cy="12" r="8.5"/><path ${C} d="M12 11v5.5M12 7.8v.2"/>`,
   uyari: `<path ${C} d="M12 4 2.8 19.5h18.4z"/><path ${C} d="M12 10v4.5M12 17.3v.2"/>`,
@@ -117,3 +121,26 @@ export function kivrim(degerler, renk = 'var(--tur)', W = 120, H = 34) {
 
 // Açma/kapama düğmesi
 export const anahtar = (id, acik) => `<button class="anahtar ${acik ? 'acik' : ''}" id="${id}" role="switch" aria-checked="${!!acik}"><i></i></button>`;
+
+// Değer seçme sayfası: büyük sayı, −/+ ve sürgü
+export function degerSec(o, kaydet) {
+  const yaz = (v) => `${sayiTR(v, o.ondalik || 0)}<small>${o.birim || ''}</small>`;
+  let v = Math.max(o.min, Math.min(o.max, o.deger ?? o.min));
+  sayfaAc(`<h3>${esc(o.baslik)}</h3><div class="not" style="margin-top:0">${esc(o.aciklama || '')}</div>
+    <div class="deger-sec" style="--t:${o.renk || 'var(--tur)'}"><button class="yuvarlak" id="dsE" aria-label="Azalt">${ikon('eksi', 22)}</button><output id="dsV"></output><button class="yuvarlak" id="dsA" aria-label="Artır">${ikon('arti', 22)}</button></div>
+    <input type="range" id="dsR" min="${o.min}" max="${o.max}" step="${o.adim}" value="${v}" aria-label="${esc(o.baslik)}" style="--t:${o.renk || 'var(--tur)'}">
+    <div class="ds-sinir"><span>${sayiTR(o.min, o.ondalik || 0)}</span><span>${sayiTR(o.max, o.ondalik || 0)}</span></div>
+    <div class="uyari" id="dsU" hidden></div>
+    <div class="satir"><button class="btn" id="dsVaz">Vazgeç</button><button class="btn ana" id="dsKay">Kaydet</button></div>`, (k) => {
+    const ayarla = (x) => {
+      v = Math.max(o.min, Math.min(o.max, +(+x).toFixed(2)));
+      $('#dsV', k).innerHTML = yaz(v); const r = $('#dsR', k); r.value = v; r.style.setProperty('--d', `${(v - o.min) / (o.max - o.min) * 100}%`);
+      const u = o.uyari?.(v) || ''; $('#dsU', k).hidden = !u; $('#dsU', k).textContent = u;
+    };
+    ayarla(v);
+    $('#dsE', k).onclick = () => ayarla(v - o.adim); $('#dsA', k).onclick = () => ayarla(v + o.adim);
+    $('#dsR', k).oninput = (e) => ayarla(e.target.value);
+    $('#dsVaz', k).onclick = sayfaKapat;
+    $('#dsKay', k).onclick = () => { sayfaKapat(); kaydet(v); };
+  });
+}

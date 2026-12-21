@@ -6,8 +6,8 @@ import { hava, havaAralik } from '../hava.js';
 import { hesapla } from '../dogalgaz.js';
 
 export const MOD = ['Kapalı', 'Otomatik', 'Sabit', 'Tatil'];
-const MOD_IK = ['guc', 'takvim', 'termometre', 'bavul'];
-const MOD_RENK = ['var(--mor)', 'var(--yes)', 'var(--tur)', 'var(--mav)'];
+export const MOD_IK = ['guc', 'takvim', 'termometre', 'bavul'];
+export const MOD_RENK = ['var(--mor)', 'var(--yes)', 'var(--tur)', 'var(--mav)'];
 const MOD_NOT = (a) => [
   `Kombi kapalı. Yalnız bir oda ${derece(a.donma)} °C altına inerse donma koruması çalışır.`,
   'Haftalık programa göre çalışır.',
@@ -192,6 +192,7 @@ export async function gonder(st, t, veri, mesaj) {
     await kombiyeGonder(t, veri);
     st.bekleyenIstek = Date.now();
     toast(mesaj || 'Gönderildi');
-    st.ciz();
-  } catch (e) { toast(e.message || 'Gönderilemedi', 3500); }
+    if (st.sekme === 'pano') st.ciz('istek');
+    return true;
+  } catch (e) { toast(e.message || 'Gönderilemedi', 3500); return false; }
 }

@@ -1,38 +1,44 @@
-// Doğalgaz faturaları: liste, fotoğraftan okuma, elle ekleme/düzeltme, sayaç okuması
+// Doğalgaz faturaları (yalnız Doğalgaz sekmesinde): liste, fotoğraftan okuma, elle ekleme/düzeltme, sayaç okuması
 import { $, esc, sayiTR, toast, sayfaAc, sayfaKapat, ikon } from '../ui.js';
 import { yaz, sil } from '../db.js';
 import { faturaKontrol, fark, bugun } from '../dogalgaz.js';
 
 const tarihTR = (g) => g ? `${g.slice(8, 10)}.${g.slice(5, 7)}.${g.slice(0, 4)}` : '–';
 
-export function faturaListesi(st) {
+// Doğalgaz sekmesindeki fatura bölümü: tek "Ekle" düğmesi, son 3 fatura, gerisi "tümü"
+export function faturaBolumu(st) {
   const fs = Object.values(st.faturalar || {}).sort((a, b) => b.son.localeCompare(a.son));
-  if (!fs.length) return '<div class="not">Henüz fatura yok.</div>';
-  return `<div class="liste">${fs.map((f) => `
-    <div class="el" data-fatura="${f.son}">
-      <div class="bos"><b>${tarihTR(f.ilk)} – ${tarihTR(f.son)}</b>
-        <small>${sayiTR(f.m3 * (f.k || 1), 2)} sm³ · ${sayiTR(f.kwh, 2)} kWh · ${f.fatura_tl != null ? sayiTR(f.fatura_tl, 2) + ' ₺' : ''}</small></div>
-      <span class="not" style="margin:0">›</span>
-    </div>`).join('')}</div>`;
+  return `<section class="k"><h2>Faturalar <button class="btn kucuk tur" id="fEkle">${ikon('arti', 16)} Ekle</button></h2>
+    ${fs.length ? `<div class="ag-ic duz">${fs.slice(0, 3).map(faturaSatir).join('')}</div>` : '<div class="not" style="margin-top:0">İlk faturanı ekleyince kademe takibi ve tutar tahmini başlar.</div>'}
+    ${fs.length > 3 ? `<button class="btn tam bos-btn" id="fTum">Tüm faturalar (${fs.length})</button>` : ''}
+  </section>`;
 }
-
-export function faturaDugmeleri() {
-  return `<div class="satir">
-    <button class="btn ana" id="fFoto">${ikon('kamera', 18)} Fotoğraftan ekle</button>
-    <button class="btn" id="fElle">${ikon('arti', 18)} Elle ekle</button>
-  </div>
-  <input type="file" accept="image/*" id="fDosya" hidden>
-  <div class="not">Faturanın ekran görüntüsünü ya da fotoğrafını seç: tarihler, sayaç endeksi, m³, katsayı, kWh ve tutar kendiliğinden yazılır. Görüntü telefonda okunur, hiçbir yere gönderilmez.</div>`;
-}
+const AY = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+const kisaT = (g) => `${+g.slice(8, 10)} ${AY[+g.slice(5, 7) - 1]}`;
+const faturaSatir = (f) => `<button class="as" data-fatura="${f.son}"><span class="as-ik" style="--t:#3ecf8e">${ikon('fatura', 19)}</span><span class="as-y"><b>${kisaT(f.ilk)} – ${kisaT(f.son)} ${f.son.slice(0, 4)}</b><small>${sayiTR(f.m3 * (f.k || 1), 1)} sm³</small></span><span class="as-d">${f.fatura_tl != null ? `${sayiTR(f.fatura_tl, 0)} ₺` : ''}</span>${ikon('sag', 17, 'class="as-ok"')}</button>`;
 
 export function faturaBagla(st, kok) {
-  const d = $('#fDosya', kok);
-  if (d) {
-    $('#fFoto', kok).onclick = () => d.click();
-    d.onchange = (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) fotodanOku(st, f); };
-    $('#fElle', kok).onclick = () => formAc(st, {});
-  }
-  kok.querySelectorAll('[data-fatura]').forEach((e) => e.onclick = () => formAc(st, st.faturalar[e.dataset.fatura], true));
+  const ac = (k) => k.querySelectorAll('[data-fatura]').forEach((e) => e.onclick = () => formAc(st, st.faturalar[e.dataset.fatura], true));
+  ac(kok);
+  $('#fEkle', kok).onclick = () => ekleAc(st);
+  const t = $('#fTum', kok);
+  if (t) t.onclick = () => sayfaAc(`<h3>Tüm faturalar</h3><div class="ag-ic duz" style="margin-top:14px">${Object.values(st.faturalar).sort((a, b) => b.son.localeCompare(a.son)).map(faturaSatir).join('')}</div>`, ac);
+}
+
+function ekleAc(st) {
+  const sat = (id, ik, renk, ad, alt) => `<button class="as" id="${id}"><span class="as-ik" style="--t:${renk}">${ikon(ik, 20)}</span><span class="as-y"><b>${ad}</b><small>${alt}</small></span>${ikon('sag', 17, 'class="as-ok"')}</button>`;
+  sayfaAc(`<h3>Doğalgaz ekle</h3><div class="ag-ic" style="margin-top:14px">
+      ${sat('fFoto', 'kamera', '#ff8a3d', 'Faturanın fotoğrafı', 'Değerler kendiliğinden okunur')}
+      ${sat('fElle', 'fatura', '#3ecf8e', 'Faturayı elle yaz', 'Tarih, m³ ve tutar')}
+      ${sat('fSayac', 'gaz', '#5aa9ff', 'Sayaç okuması', 'İsteğe bağlı, tahmini kesinleştirir')}
+    </div><input type="file" accept="image/*" id="fDosya" hidden>
+    <div class="not">Fotoğraf telefonda okunur, hiçbir yere gönderilmez.</div>`, (k) => {
+    const d = $('#fDosya', k);
+    $('#fFoto', k).onclick = () => d.click();
+    d.onchange = (e) => { const f = e.target.files?.[0]; if (f) fotodanOku(st, f); };
+    $('#fElle', k).onclick = () => formAc(st, {});
+    $('#fSayac', k).onclick = () => sayacFormu(st);
+  });
 }
 
 async function fotodanOku(st, dosya) {
@@ -92,7 +98,7 @@ function formAc(st, f = {}, mevcut = false, okundu = false) {
         : s.length ? `<div class="uyari">${s.map(esc).join('<br>')}</div>` : '<div class="uyari yes">Değerler birbiriyle tutuyor.</div>';
       return r;
     };
-    k.addEventListener('input', kontrol); kontrol();
+    k.addEventListener('input', kontrol); if (mevcut || okundu) kontrol();
     $('#fVaz', k).onclick = sayfaKapat;
     $('#fKay', k).onclick = async () => {
       const r = kontrol();
