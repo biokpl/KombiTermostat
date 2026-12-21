@@ -14,18 +14,38 @@ export function toast(t, ms = 2400) {
   clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), ms);
 }
 
+// Alt sayfa: × düğmesi, aşağı çekme, dışına dokunma, telefonun geri tuşu ve Esc ile kapanır
+let geriBekle = false;
 export function sayfaAc(html, kurulum) {
-  sayfaKapat();
+  $('#perde')?.remove();
   const p = document.createElement('div');
   p.className = 'perde'; p.id = 'perde';
-  p.innerHTML = `<div class="sayfa"><div class="tutamak"></div>${html}</div>`;
+  p.innerHTML = `<div class="sayfa" role="dialog" aria-modal="true"><div class="sayfa-ust"><i class="tutamak"></i><button class="sayfa-x" aria-label="Kapat">${ikon('kapat', 20)}</button></div>${html}</div>`;
+  const s = p.firstElementChild, ust = s.firstElementChild;
   p.addEventListener('click', (e) => { if (e.target === p) sayfaKapat(); });
+  ust.lastElementChild.onclick = sayfaKapat;
+  let y0 = null, dy = 0;
+  ust.onpointerdown = (e) => { if (e.target.closest('.sayfa-x')) return; y0 = e.clientY; dy = 0; ust.setPointerCapture(e.pointerId); s.style.transition = 'none'; };
+  ust.onpointermove = (e) => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); s.style.transform = `translateY(${dy}px)`; };
+  const birak = () => { if (y0 == null) return; y0 = null; s.style.transition = ''; if (dy > 80) sayfaKapat(); else s.style.transform = ''; };
+  ust.onpointerup = birak; ust.onpointercancel = birak;
   document.body.append(p);
+  document.documentElement.classList.add('kilit');                 // arkadaki ekran kaymasın
+  if (!history.state?.sayfa) history.pushState({ sayfa: 1 }, '');
   requestAnimationFrame(() => p.classList.add('ac'));
-  kurulum?.(p.firstElementChild);
-  return p.firstElementChild;
+  kurulum?.(s);
+  return s;
 }
-export const sayfaKapat = () => $('#perde')?.remove();
+export function sayfaKapat() {
+  const p = $('#perde'); if (!p) return;
+  p.remove(); document.documentElement.classList.remove('kilit');
+  setTimeout(() => { if (!$('#perde') && history.state?.sayfa && !geriBekle) { geriBekle = true; history.back(); } });   // yerine yeni sayfa açıldıysa geçmişe dokunma
+}
+addEventListener('popstate', () => {
+  if (geriBekle) { geriBekle = false; if ($('#perde')) history.pushState({ sayfa: 1 }, ''); return; }
+  sayfaKapat();
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape') sayfaKapat(); });
 
 // Simgeler: 24×24, 1,8 çizgi, yuvarlak uçlar (tek elden, aynı dil)
 const C = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';

@@ -277,9 +277,13 @@ nav svg{width:23px;height:23px}
 /* alt sayfa */
 .perde{position:fixed;inset:0;background:rgba(0,0,0,0);z-index:10;display:flex;align-items:flex-end;justify-content:center;transition:background .25s}
 .perde.ac{background:rgba(0,0,0,.6)}
-.sayfa{background:var(--k);border:1px solid var(--cizgi);border-bottom:0;width:100%;max-width:640px;border-radius:24px 24px 0 0;padding:8px 16px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto;transform:translateY(30px);opacity:.6;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}
+.sayfa{background:var(--k);border:1px solid var(--cizgi);border-bottom:0;width:100%;max-width:640px;border-radius:24px 24px 0 0;padding:0 16px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto;overscroll-behavior:contain;transform:translateY(30px);opacity:.6;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}
 .perde.ac .sayfa{transform:none;opacity:1}
-.tutamak{width:40px;height:4px;border-radius:4px;background:var(--cz);margin:2px auto 12px}
+.kilit{overflow:hidden}
+.sayfa-ust{position:sticky;top:0;z-index:3;height:44px;margin:0 -16px 2px;background:var(--k);touch-action:none;cursor:grab}
+.tutamak{position:absolute;top:9px;left:50%;margin-left:-20px;width:40px;height:4px;border-radius:4px;background:var(--cz)}
+.sayfa-x{position:absolute;top:8px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:var(--c);color:var(--y);display:grid;place-items:center;cursor:pointer}
+.sayfa-x:after{content:"";position:absolute;inset:-6px}
 .sayfa h3{margin:0 0 4px;font-size:19px}
 .oda-bas{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-left:12px;border-left:3px solid var(--oda)}
 .oda-bas-t{font-size:44px;font-weight:250;letter-spacing:-.03em}.oda-bas-t sup{font-size:.45em;color:var(--s);vertical-align:.9em}
