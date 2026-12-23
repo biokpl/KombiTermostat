@@ -96,7 +96,7 @@ export function pano(st, kok) {
   const d = st.durum;
   if (!d) { kok.innerHTML = '<div class="yukleniyor"><div class="donen"></div>Kombi ünitesinden veri bekleniyor…</div>'; return; }
   if (ayar && Date.now() - ayarZaman > 120000) ayar = null;            // yarıda bırakılan ayar 2 dk sonra düşer
-  const a = d.a || {}, yas = yasHesap(d), cevrimdisi = yas > 180;
+  const a = d.a || {}, yas = yasHesap(d), cevrimdisi = st.canli && yas > 180;   // açılışta eski kayıt gösterilirken uyarma, önce taze veriyi bekle
   const db = durumBilgi(d);
   const hedefGoster = ayar ? ayar.h : d.hedef;
   const renk = ayar ? '#ff8a3d' : db.renk;

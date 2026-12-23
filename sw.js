@@ -1,7 +1,7 @@
 // Önbellek: uygulama dosyaları + Firebase giriş kütüphanesi (Firebase verisi önbelleğe alınmaz).
 // Uygulama dosyaları hemen önbellekten gelir, arkada ağdan tazelenir (açılış ağı beklemez).
 // Sürümlü Firebase kütüphanesi değişmez: bir kez indirilir, sonra hep önbellekten.
-const CACHE = 'kombi-v1.4.1';
+const CACHE = 'kombi-v1.4.2';
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const ASSETS = ['./', './index.html', './manifest.json', './css/app.css', './icons/icon-192.png', './icons/icon-512.png', './icons/bildirim-96.png',
   './js/app.js', './js/auth.js', './js/db.js', './js/ui.js', './js/dogalgaz.js', './js/fatura.js', './js/bildirim.js', './js/firebase-config.js',

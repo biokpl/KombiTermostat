@@ -11,16 +11,23 @@ import { ayarlar, odaDuzenle } from './views/ayarlar.js';
 import { bugun, ekle } from './dogalgaz.js';
 import { bildirimTazele } from './bildirim.js';
 
-const SURUM = '1.4.1';
+const SURUM = '1.4.2';
 const SEKMELER = [['pano', 'Ev', 'pano', 'var(--tur)'], ['program', 'Program', 'program', 'var(--mav)'], ['rapor', 'Rapor', 'rapor', 'var(--sar)'], ['gaz', 'Doğalgaz', 'gaz', 'var(--yes)'], ['ayarlar', 'Ayarlar', 'ayarlar', 'var(--mor)']];
 const GORUNUM = { pano, program, rapor, gaz, ayarlar };
 
 const st = {
   surum: SURUM, sekme: new URLSearchParams(location.search).get('sekme') || localStorage.getItem('sekme') || 'pano',
   durum: null, program: null, faturalar: {}, gunluk: {}, sayac: {}, gecmis24: [], bekleyenIstek: 0,
+  canli: false,                                                   // bu açılışta (ya da ekrana dönüşte) taze durum geldi mi
 };
 if (!GORUNUM[st.sekme]) st.sekme = 'pano';
 st.ciz = (neden) => ciz(neden);
+// Taze veri gelene kadar "görülmedi" uyarısı bekler; 12 sn içinde gelmezse eldeki kayda göre gösterilir
+let canliSayac;
+function canliBekle() {
+  st.canli = false; clearTimeout(canliSayac);
+  canliSayac = setTimeout(() => { if (st.canli) return; st.canli = true; if ($('#view')) ciz('durum'); }, 12000);
+}
 st.odaDuzenle = (i) => odaDuzenle(st, i);
 const akislar = [];
 
@@ -50,8 +57,10 @@ function ust() {
   const d = st.durum, n = $('#durumNokta'), t = $('#durumYazi');
   if (!n) return;
   const yas = yasHesap(d);
+  if (d && !st.canli && yas >= 180) { n.className = 'nokta'; t.textContent = 'güncelleniyor…'; } else {
   n.className = `nokta ${!d ? '' : yas < 180 ? 'on' : yas < 900 ? 'uy' : 'off'}`;
   t.textContent = !d ? 'bağlanıyor…' : yas < 180 ? (d.role ? 'kombi yanıyor' : 'çevrimiçi') : `${sure(yas)} önce görüldü`;
+  }
   const h = $('#hava');
   if (h) {
     const [ik, ad] = havaAd(hava.kod, hava.gunduz);
@@ -128,6 +137,7 @@ async function veriYukle() {
 async function basla() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const onceden = onbellekOku();
+  canliBekle();
   if (onceden) { kabuk(); ciz(); }                               // giriş doğrulanırken son bilinen ekran
   let girisli = null;
   await authBaslat(() => {
@@ -139,7 +149,7 @@ async function basla() {
   if (!onceden) { kabuk(); $('#view').innerHTML = '<div class="yukleniyor">Yükleniyor…</div>'; }
   // canlı akışlar hemen başlar; faturalar/geçmiş arkadan gelir, ekranı bekletmez
   akislar.push(dinle('durum', (d) => {
-    st.durum = d;
+    st.durum = d; st.canli = true; clearTimeout(canliSayac);
     if (st.bekleyenIstek && d?.ts > st.bekleyenIstek) st.bekleyenIstek = 0;
     ciz('durum'); onbellekYaz();
   }, (e) => { if (e instanceof YetkiYok) toast('Yetki yok', 4000); ust(); }));
@@ -155,7 +165,7 @@ async function basla() {
   havaTazele(); setInterval(havaTazele, 30 * 6e4);
   setInterval(async () => { await gecmisYukle().catch(() => {}); try { st.gunluk = { ...st.gunluk, ...(await oku('gunluk', `&orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${ekle(bugun(), -2)}"`)}`) || {}) }; } catch {} if (st.sekme === 'pano' || st.sekme === 'gaz') ciz('gecmis'); }, 600000);
   setInterval(ust, 30000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { akislar.forEach((a) => a.yenile()); gecmisYukle().then(() => ciz('gecmis')).catch(() => {}); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (akislar.length) canliBekle(); akislar.forEach((a) => a.yenile()); gecmisYukle().then(() => ciz('gecmis')).catch(() => {}); } });
 }
 
 basla();
