@@ -25,10 +25,36 @@ export function sayfaAc(html, kurulum) {
   p.addEventListener('click', (e) => { if (e.target === p) sayfaKapat(); });
   ust.lastElementChild.onclick = sayfaKapat;
   let y0 = null, dy = 0;
-  ust.onpointerdown = (e) => { if (e.target.closest('.sayfa-x')) return; y0 = e.clientY; dy = 0; ust.setPointerCapture(e.pointerId); s.style.transition = 'none'; };
+  ust.onpointerdown = (e) => { if (e.pointerType === 'touch' || e.target.closest('.sayfa-x')) return; y0 = e.clientY; dy = 0; ust.setPointerCapture(e.pointerId); s.style.transition = 'none'; };
   ust.onpointermove = (e) => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); s.style.transform = `translateY(${dy}px)`; };
-  const birak = () => { if (y0 == null) return; y0 = null; s.style.transition = ''; if (dy > 80) sayfaKapat(); else s.style.transform = ''; };
+  const birak = (hizli) => {
+    if (y0 == null) return;
+    y0 = null; s.style.transition = '';
+    if (dy > 80 || (hizli === true && dy > 25)) { s.style.transform = 'translateY(100%)'; setTimeout(() => { if ($('#perde') === p) sayfaKapat(); }, 180); }
+    else s.style.transform = '';
+  };
   ust.onpointerup = birak; ust.onpointercancel = birak;
+  // Parmakla: sayfa en üstteyken herhangi bir yerinden aşağı çekilince iner (sürgü ve yazı kutuları hariç)
+  let dok = null;                                                  // { x, y, t, cek: karar verilmedi null | çekiyor true | kaydırma false }
+  s.addEventListener('touchstart', (e) => {
+    const engel = e.touches.length > 1 || e.target.closest('input,select,textarea,.sayfa-x');
+    if (dok?.cek) birak();
+    dok = engel ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), cek: null };
+  }, { passive: true });
+  s.addEventListener('touchmove', (e) => {
+    if (!dok || dok.cek === false) return;
+    const ay = e.touches[0].clientY - dok.y, ax = Math.abs(e.touches[0].clientX - dok.x);
+    if (dok.cek == null) {
+      if (!ay && !ax) return;
+      dok.cek = ay > ax && (s.scrollTop <= 0 || !!e.target.closest('.sayfa-ust'));
+      if (!dok.cek) return;
+      y0 = dok.y; s.style.transition = 'none';
+    }
+    if (e.cancelable) e.preventDefault();
+    dy = Math.max(0, ay); s.style.transform = `translateY(${dy}px)`;
+  }, { passive: false });
+  const dokBitti = () => { if (dok?.cek) birak(Date.now() - dok.t < 250); dok = null; };
+  s.addEventListener('touchend', dokBitti); s.addEventListener('touchcancel', dokBitti);
   document.body.append(p);
   document.documentElement.classList.add('kilit');                 // arkadaki ekran kaymasın
   if (!history.state?.sayfa) history.pushState({ sayfa: 1 }, '');

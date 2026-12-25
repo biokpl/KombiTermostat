@@ -2,7 +2,6 @@
 import { $, $$, esc, derece, sure, toast, sayfaAc, sayfaKapat, ikon, sayiTR, pilIkon, sinyalIkon, anahtar, degerSec } from '../ui.js';
 import { gonder, ODA_RENK, MOD, MOD_IK, MOD_RENK } from './pano.js';
 import { zamanGrafik, grafikBagla } from '../grafik.js';
-import { havaAralik } from '../hava.js';
 import { oturum, cikisYap } from '../auth.js';
 import { destek, bildirimAcik, bildirimAc, bildirimKapat } from '../bildirim.js';
 
@@ -147,7 +146,8 @@ export function odaDuzenle(st, i) {
   sayfaAc(`
     <div class="oda-bas" style="--oda:${renk}"><div><h3>${esc(s.ad)}</h3><div class="not" style="margin:2px 0 0">${ROL[s.rol] || ''}${karar ? ' · şu an kararı veren oda' : ''}</div></div>
       <div class="oda-bas-t">${derece(s.t)}<sup>°</sup></div></div>
-    ${zamanGrafik({ bas, bit: simdi, kayitlar: liste, hava: havaAralik(bas, simdi), hedef: karar, yanma: true, seriler: [{ ad: s.ad, renk, al: (k) => k.o?.[i] ?? null }], H: 180 })}
+    ${zamanGrafik({ bas, bit: simdi, kayitlar: liste, yakin: true, yanma: true, seriler: [{ ad: s.ad, renk, al: (k) => k.o?.[i] ?? null }], H: 180 })}
+    <div class="lejant"><span><i style="background:${renk}"></i>son 24 saat</span><span><i style="background:var(--kir);height:8px;width:8px;border-radius:2px"></i>kombi yandı</span></div>
     <div class="ist" style="margin-top:10px">
       <div><span>24 saat</span><b>${deg.length ? `${derece(Math.min(...deg))}–${derece(Math.max(...deg))}°` : '–'}</b><em>en düşük – en yüksek</em></div>
       <div><span>Pil</span><b class="ikonlu-b">${s.pil && s.pily >= 0 ? `${pilIkon(s.pily, 20)} %${s.pily}` : '–'}</b><em>${s.pil ? `${sayiTR(s.pil / 1000, 2)} V` : ''}</em></div>

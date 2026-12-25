@@ -115,8 +115,10 @@ export function pano(st, kok) {
   } catch { /* fatura yoksa özet yok */ }
 
   const simdi = Date.now(), bas = simdi - 864e5;
+  // her oda kendi çizgisiyle: karar veren oda gündüz/gece değişince tek çizgi sıçrıyordu
+  const seriler = (d.s || []).map((s) => ({ ad: s.ad, renk: ODA_RENK[s.rol] || ODA_RENK[0], al: (k) => k.o?.[s.i] ?? null, kalin: 2.2 }));
   const grafik = zamanGrafik({ bas, bit: simdi, kayitlar: st.gecmis24 || [], hava: havaAralik(bas, simdi), hedef: true, yanma: true,
-    seriler: [{ ad: 'Karar veren oda', renk: '#ff8a3d', al: (k) => k.r }] });
+    seriler });
 
   kok.innerHTML = `
     ${cevrimdisi ? `<div class="uyari kir">${ikon('uyari', 18)}<div>Kombi ünitesi <b>${sure(yas)} önce</b> görüldü. Gösterilenler o anki durum: ünitenin elektriğini ve WiFi bağlantısını kontrol et.</div></div>` : ''}
@@ -155,7 +157,7 @@ export function pano(st, kok) {
 
     <section class="k"><h2>Son 24 saat ${hava.simdi != null ? `<small>dışarı ${sayiTR(hava.simdi, 0)}°</small>` : ''}</h2>
       ${grafik}
-      <div class="lejant"><span><i style="background:#ff8a3d"></i>oda</span><span><i class="kesikli"></i>hedef</span><span><i style="background:var(--mav)"></i>dışarı</span><span><i style="background:var(--kir);height:8px;width:8px;border-radius:2px"></i>kombi yandı</span></div>
+      <div class="lejant">${seriler.map((s) => `<span><i style="background:${s.renk}"></i>${esc(s.ad)}</span>`).join('')}<span><i class="kesikli"></i>hedef</span><span><i style="background:var(--mav)"></i>dışarı</span><span><i style="background:var(--kir);height:8px;width:8px;border-radius:2px"></i>kombi yandı</span></div>
       ${ozet}
     </section>`;
 

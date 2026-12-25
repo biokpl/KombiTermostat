@@ -19,12 +19,17 @@ export function zamanGrafik(o) {
   if (!tum.length) return `<div class="grafik-bos">Bu aralıkta kayıt yok. Kombi ünitesi 10 dakikada bir kayıt yazar.</div>`;
   let lo = Math.floor(Math.min(...tum) - 0.5), hi = Math.ceil(Math.max(...tum) + 0.5);
   if (hi - lo < 4) { const m = (hi + lo) / 2; lo = Math.floor(m - 2); hi = Math.ceil(m + 2); }
+  let adim = hi - lo > 16 ? 4 : hi - lo > 8 ? 2 : 1;
+  if (o.yakin) {                                                    // tek oda: ölçek odanın kendi aralığına göre
+    lo = Math.min(...tum) - 0.2; hi = Math.max(...tum) + 0.2;
+    if (hi - lo < 1) { const m = (hi + lo) / 2; lo = m - 0.5; hi = m + 0.5; }
+    adim = hi - lo > 5 ? 2 : hi - lo > 2.5 ? 1 : 0.5;
+  }
   const cizH = H - ust - alt - yanmaH;
   const y = (v) => ust + cizH * (1 - (v - lo) / (hi - lo));
-  const adim = hi - lo > 16 ? 4 : hi - lo > 8 ? 2 : 1;
   let s = '';
   // ızgara
-  for (let v = Math.ceil(lo / adim) * adim; v <= hi; v += adim) s += `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="iz"/><text x="${W - 2}" y="${y(v) - 4}" class="eks" text-anchor="end">${v}°</text>`;
+  for (let v = Math.ceil(lo / adim) * adim; v <= hi; v += adim) s += `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="iz"/><text x="${W - 2}" y="${y(v) - 4}" class="eks" text-anchor="end">${sayiTR(v, adim < 1 ? 1 : 0)}°</text>`;
   const sure = bit - bas, aral = sure > 2 * 864e5 ? 864e5 : sure > 864e5 / 2 ? 6 * 36e5 : 3 * 36e5;
   const d0 = new Date(bas); d0.setHours(0, 0, 0, 0);
   for (let tt = d0.getTime(); tt <= bit; tt += aral) {
