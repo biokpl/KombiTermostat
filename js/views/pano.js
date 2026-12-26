@@ -4,6 +4,7 @@ import { kombiyeGonder } from '../db.js';
 import { zamanGrafik, grafikBagla } from '../grafik.js';
 import { hava, havaAralik } from '../hava.js';
 import { hesapla, AYLAR } from '../dogalgaz.js';
+import { alev } from '../alev.js';
 
 export const MOD = ['Kapalı', 'Otomatik', 'Sabit', 'Tatil'];
 export const MOD_IK = ['guc', 'takvim', 'termometre', 'bavul'];
@@ -50,7 +51,7 @@ function kadran(d, hedefGoster, renk) {
       <radialGradient id="kdZemin" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="${renk}" stop-opacity=".16"/><stop offset=".55" stop-color="${renk}" stop-opacity=".04"/><stop offset="1" stop-color="${renk}" stop-opacity="0"/></radialGradient>
       <filter id="kdIsik" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
     </defs>
-    <circle cx="150" cy="150" r="132" fill="url(#kdZemin)"/>
+    <circle cx="150" cy="150" r="132" fill="url(#kdZemin)" class="kd-zemin"/>
     <circle cx="150" cy="150" r="${R - 30}" class="kd-ic"/>
     ${cizgiler}
     ${[LO, 18, 24, HI].map(etiket).join('')}
@@ -164,6 +165,7 @@ export function pano(st, kok) {
       ${ozet}
     </section>`;
 
+  alev($('.kahraman', kok), d.role && !d.pencere && yas <= 180);   // eski veriyle alev gösterme
   grafikBagla(kok);
   const degistir = (f) => {
     if (d.mod === 0) return;
