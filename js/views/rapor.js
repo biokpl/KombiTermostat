@@ -29,8 +29,10 @@ function model(st) {
   } catch { return null; }
 }
 
-export function rapor(st, kok) {
+export function rapor(st, kok, neden) {
   secili ||= bugun();
+  const eski = neden && $('#rIc', kok);                          // yenilemede eskisi yeni veri gelene kadar ekranda kalır
+  if (eski) { if (gorunum === 'gun') gunCiz(st, eski); else donemCiz(st, eski, gorunum === 'hafta' ? 7 : 30); return; }
   kok.innerHTML = `
     <section class="k ust-sec">
       <div class="sec" id="rGor">${[['gun', 'Gün'], ['hafta', 'Hafta'], ['ay', '30 gün']].map(([k, ad]) => `<button data-g="${k}" class="${gorunum === k ? 's' : ''}" style="--r:var(--tur)">${ad}</button>`).join('')}</div>

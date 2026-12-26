@@ -11,7 +11,7 @@ import { ayarlar, ayarlarDegisti, odaDuzenle } from './views/ayarlar.js';
 import { bugun, ekle } from './dogalgaz.js';
 import { bildirimTazele } from './bildirim.js';
 
-const SURUM = '1.5.1';
+const SURUM = '1.5.2';
 const SEKMELER = [['pano', 'Ev', 'pano', 'var(--tur)'], ['program', 'Program', 'program', 'var(--mav)'], ['rapor', 'Rapor', 'rapor', 'var(--sar)'], ['gaz', 'Doğalgaz', 'gaz', 'var(--yes)'], ['ayarlar', 'Ayarlar', 'ayarlar', 'var(--mor)']];
 const GORUNUM = { pano, program, rapor, gaz, ayarlar };
 
@@ -40,6 +40,7 @@ function onbellekOku() {
   try { const o = JSON.parse(localStorage.getItem(ONBELLEK) || 'null'); if (o) Object.assign(st, o); return !!o; } catch { return false; }
 }
 
+let ilkCizim = true;                                              // açılışta giriş hareketi yok: ekran bir kez belirir
 function ciz(neden) {
   const v = $('#view');
   // kullanıcı form doldururken / program boyarken arkadan gelen veri ekranı bozmasın
@@ -47,9 +48,10 @@ function ciz(neden) {
   if (neden && st.sekme === 'rapor' && neden !== 'veri') { ust(); return; }                  // rapor kendi verisini çeker; yalnız tam yenilemede baştan
   if (neden && st.sekme === 'ayarlar' && !ayarlarDegisti(st)) { ust(); return; }             // değişen değer yoksa dokunma
   if (neden && $('#perde')) { ust(); return; }                                               // açık alt sayfa varken alttakini yeniden çizme
-  if (!neden) { v.classList.add('anim'); clearTimeout(v._anim); v._anim = setTimeout(() => v.classList.remove('anim'), 600); }
+  if (!neden && !ilkCizim) { v.classList.add('anim'); clearTimeout(v._anim); v._anim = setTimeout(() => v.classList.remove('anim'), 600); }
   const y = window.scrollY;
-  GORUNUM[st.sekme]?.(st, v);
+  ilkCizim = false;
+  GORUNUM[st.sekme]?.(st, v, neden);
   if (neden && window.scrollY !== y) window.scrollTo(0, y);                                  // yenilemede kaydırma yerinde kalsın
   ust();
 }
@@ -148,6 +150,47 @@ function surumGec() {
   location.reload();
 }
 
+// Aşağı çekince yenileme: uygulama yeniden açılmaz, ekran yerinde kalır, yalnız veriler tazelenir
+let yenileniyor = false;
+async function tumYenile() {
+  swKayit?.update().catch(() => {});
+  const [durum] = await Promise.all([oku('durum'), veriYukle(), havaYukle(true).catch(() => {}), new Promise((r) => setTimeout(r, 500))]);
+  if (durum) { st.durum = durum; st.canli = true; clearTimeout(canliSayac); }
+  akislar.forEach((a) => a.yenile());
+  onbellekYaz(); ciz('veri');
+}
+function cekYenile() {
+  const ESIK = 64, g = document.createElement('div');
+  g.className = 'cek'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = '<div class="donen"></div>'; document.body.append(g);
+  const konum = (y, o) => { g.style.transform = `translate(-50%,${y}px)`; g.style.opacity = o; };
+  let x0 = 0, y0 = 0, dy = 0, cekiyor = false;
+  const oynat = (e) => {
+    const t = e.touches[0], ax = Math.abs(t.clientX - x0), ay = t.clientY - y0;
+    if (!cekiyor) {
+      if (e.touches.length > 1 || ay < -4 || ax > 10 && ax > ay) return birak();
+      if (ay < 10) return;
+      cekiyor = true; g.classList.add('tut');
+    }
+    if (e.cancelable) e.preventDefault();
+    dy = Math.min(96, Math.max(0, ay - 10) * .5);
+    konum(dy, Math.min(1, dy / 40)); g.firstChild.style.transform = `rotate(${dy * 4}deg)`; g.classList.toggle('hazir', dy >= ESIK);
+  };
+  const birak = async () => {
+    document.removeEventListener('touchmove', oynat); document.removeEventListener('touchend', birak); document.removeEventListener('touchcancel', birak);
+    if (!cekiyor) return;
+    const tamam = dy >= ESIK; cekiyor = false; dy = 0; g.classList.remove('tut', 'hazir'); g.firstChild.style.transform = '';
+    if (!tamam) return konum(0, 0);
+    yenileniyor = true; g.classList.add('doner'); konum(56, 1);
+    try { await tumYenile(); } catch { toast('Yenilenemedi, internet bağlantını kontrol et', 3000); }
+    yenileniyor = false; konum(0, 0); g.classList.remove('doner');
+  };
+  document.addEventListener('touchstart', (e) => {
+    if (yenileniyor || window.scrollY > 0 || $('#perde') || !$('#view') || e.touches.length > 1 || e.target.closest('nav')) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dy = 0; cekiyor = false;
+    document.addEventListener('touchmove', oynat, { passive: false }); document.addEventListener('touchend', birak); document.addEventListener('touchcancel', birak);
+  }, { passive: true });
+}
+
 async function basla() {
   surumTakip();
   const onceden = onbellekOku();
@@ -173,7 +216,7 @@ async function basla() {
     if (e instanceof YetkiYok) { akislar.forEach((a) => a.kapat()); localStorage.removeItem(ONBELLEK); return erisimBekle(); }
     toast(e.message || 'Veri alınamadı', 4000);
   }
-  bildirimTazele();
+  bildirimTazele(); cekYenile();
   ciz(onceden ? 'veri' : undefined);
   const havaTazele = () => havaYukle().then(() => { ust(); if (st.sekme === 'pano' || st.sekme === 'rapor') ciz('veri'); }).catch(() => {});
   havaTazele(); setInterval(havaTazele, 30 * 6e4);
