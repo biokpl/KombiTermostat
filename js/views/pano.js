@@ -3,7 +3,7 @@ import { $, $$, esc, derece, sure, dakika, toast, ikon, sayiTR, pilIkon, sinyalI
 import { kombiyeGonder } from '../db.js';
 import { zamanGrafik, grafikBagla } from '../grafik.js';
 import { hava, havaAralik } from '../hava.js';
-import { hesapla } from '../dogalgaz.js';
+import { hesapla, AYLAR } from '../dogalgaz.js';
 
 export const MOD = ['Kapalı', 'Otomatik', 'Sabit', 'Tatil'];
 export const MOD_IK = ['guc', 'takvim', 'termometre', 'bavul'];
@@ -107,9 +107,9 @@ export function pano(st, kok) {
   let ozet = '', para = '';
   try {
     const r = hesapla({ faturalar: Object.values(st.faturalar || {}), gunluk: st.gunluk || {}, sayac: st.sayac || {} });
-    const m = r.model, tl = (sm3) => sm3 * r.uid * r.fiyat * 1.2;
+    const f = r.gelecekFatura, m = r.model, tl = (sm3) => sm3 * r.uid * r.fiyat * 1.2;
     const gun = (dk) => m.taban + m.oran * dk / 60;
-    para = `<div class="para"><div><span>Bugün gaz</span><b>~${sayiTR(tl(gun(d.bugun_dk)), 0)} ₺</b></div><div><span>Gaz fiyatı</span><b>${sayiTR(tl(1), 2)} ₺<small> / sm³</small></b></div></div>`;
+    para = `<div class="para"><div><span>Bugün gaz</span><b>~${sayiTR(tl(gun(d.bugun_dk)), 0)} ₺</b></div>${f ? `<button id="paraFatura"><span>${AYLAR[+f.son.slice(5, 7) - 1]} faturası</span><b>${f.belirsiz ? '<small>Faturanı ekle ›</small>' : `~${sayiTR(Math.round(f.tl / 10) * 10, 0)} ₺`}</b></button>` : ''}<div><span>Gaz fiyatı</span><b>${sayiTR(tl(1), 2)} ₺<small> / sm³</small></b></div></div>`;
     ozet = `<div class="ist">
       <div><span>Bugün</span><b>${dakika(d.bugun_dk)}</b><em>${d.bugun_cevrim} kez · ~${sayiTR(gun(d.bugun_dk), 1)} sm³ · ~${sayiTR(tl(gun(d.bugun_dk)), 0)} ₺</em></div>
       <div><span>Dün</span><b>${dakika(d.dun_dk)}</b><em>${d.dun_cevrim} kez · ~${sayiTR(gun(d.dun_dk), 1)} sm³ · ~${sayiTR(tl(gun(d.dun_dk)), 0)} ₺</em></div>
@@ -181,6 +181,7 @@ export function pano(st, kok) {
   }
   const gi = $('#geciciIptal', kok); if (gi) gi.onclick = () => gonder(st, 'gecici', { h: '0' }, 'Programa dönülüyor');
   const pk = $('#pencereKapat', kok); if (pk) pk.onclick = () => gonder(st, 'pencere', {}, 'Isıtma yeniden açılıyor');
+  const pf = $('#paraFatura', kok); if (pf) pf.onclick = () => document.querySelector('nav [data-sekme="gaz"]')?.click();
   $('#hizli', kok).onclick = () => gonder(st, 'hizli', { dk: String(d.hizli ? 0 : a.hizli_dk || 30) }, d.hizli ? 'Hızlı ısıtma durduruluyor' : 'Hızlı ısıtma başlıyor');
   $$('#mod button', kok).forEach((b) => b.onclick = () => {
     const m = +b.dataset.m; if (m === d.mod) return;

@@ -69,13 +69,25 @@ export function hesapla({ faturalar = [], gunluk = {}, sayac = {} }, bugunG = bu
   // kombi ünitesinin ölçmeye başlamasından önceki günler: yalnız taban (son faturadaki günlük ortalama zaten
   // o dönemdeki ısınmayı içeriyor); ölçüm başladıktan sonraki boşluklar (kesinti): son günlerin ortalaması
   const ilkVeri = Object.keys(gunluk).filter((g) => gunluk[g]?.dk != null).sort()[0] || null;
+  // önümüzdeki günlerin günlük tüketimi: ısıtma içeren son fatura (mevsime göre ölçekli) + o faturadan beri ölçülen günler.
+  // Ölçülen gün arttıkça ölçümün ağırlığı artar; ısıtmalı yakın fatura yoksa yalnız son günlerin ortalaması.
+  let u = taban + oran * ortSaat;
+  const sf = fs.at(-1), sfIsi = sf ? sm3(sf) / fark(sf.ilk, sf.son) - taban : 0;
+  if (sf && sfIsi > 0.5 && fark(sf.son, bugunG) <= 70) {
+    const mevsim = (g) => Math.max(0, LIMIT[+g.slice(5, 7)] / ayGun(+g.slice(0, 4), +g.slice(5, 7)) - 0.9);   // aylık limitler mevsimin ısı ihtiyacını izler
+    let t = 0; for (let g = sf.ilk; g < sf.son; g = ekle(g, 1)) t += mevsim(g);
+    const kat = t > 0 ? Math.min(2, mevsim(bugunG) / (t / fark(sf.ilk, sf.son))) : 1;
+    const olc = [];
+    for (let i = 1; i <= 14; i++) { const g = ekle(bugunG, -i), x = saat(gunluk, g); if (g >= sf.son && x != null) olc.push(x); }
+    const w = olc.length / (olc.length + 7), olcIsi = olc.length ? oran * olc.reduce((a, b) => a + b, 0) / olc.length : 0;
+    u = taban + (1 - w) * sfIsi * kat + w * olcIsi;
+  }
   let tabanGun = 0;
   const gecmisGun = (g) => {
     const x = saat(gunluk, g);
     if (x == null && (!ilkVeri || g < ilkVeri)) { tabanGun++; return eskiGun; }
-    return taban + oran * (x ?? ortSaat);
+    return x == null ? u : taban + oran * x;
   };
-  const gelecekGun = () => taban + oran * ortSaat;
 
   // dönemler: faturalı (kesin) + açık dönem(ler) (tahmin)
   const donemler = fs.map((f) => ({ ilk: f.ilk, son: f.son, gun: fark(f.ilk, f.son), bilinen: sm3(f), gelecekGunSayisi: 0, kesin: true, fatura: f }));
@@ -95,7 +107,7 @@ export function hesapla({ faturalar = [], gunluk = {}, sayac = {} }, bugunG = bu
     let bilinen = kesinSm3, gelecek = 0;
     for (let g = kesinSon; g < son; g = ekle(g, 1)) {
       if (g < bugunG) bilinen += gecmisGun(g);
-      else if (g === bugunG) { const x = saat(gunluk, g) ?? 0; bilinen += oran * Math.max(0, x - ortSaat); gelecek++; }   // bugün: tahmin + ortalamayı aşan yanma
+      else if (g === bugunG) { const x = saat(gunluk, g) ?? 0; bilinen += Math.max(0, taban + oran * x - u); gelecek++; }   // bugün: tahmin + tahmini aşan yanma
       else gelecek++;
     }
     donemler.push({ ilk: bas, son, gun, bilinen, gelecekGunSayisi: gelecek, kesin: false, okuma: kesinSon !== bas ? kesinSon : null, tabanGun });
@@ -114,7 +126,6 @@ export function hesapla({ faturalar = [], gunluk = {}, sayac = {} }, bugunG = bu
       else { x.tahmin0 += d.bilinen * pay; x.egim += d.gelecekGunSayisi * pay; x.tamKesin = false; }
     }
   }
-  const u = gelecekGun();
   const liste = Object.values(aylar).sort((a, b) => a.ay.localeCompare(b.ay)).map((x) => {
     const y = +x.ay.slice(0, 4), m = +x.ay.slice(5, 7);
     const limit = ayLimit(y, m);
@@ -130,7 +141,17 @@ export function hesapla({ faturalar = [], gunluk = {}, sayac = {} }, bugunG = bu
     return { kwh, tl: kwh * b * (1 + KDV), tlK1: kwh * fiyat * (1 + KDV) };
   };
   liste.forEach((a) => Object.assign(a, tutar(a)));
-  return { model: { ...model, ortSaat, gunlukTahmin: u, gunSayisiVeri: sonGunler.length, ilkVeri }, donemler, aylar: liste, buAy: liste.find((a) => a.ay === ayAnahtar(bugunG)), fiyat, uid };
+  // gelecek fatura: okuma dönemi bitip faturası henüz eklenmemiş dönem (10 gün beklenir), yoksa içinde bulunulan dönem
+  const aciklar = donemler.filter((d) => !d.kesin);
+  const fd = aciklar.find((d) => fark(d.son, bugunG) < 10);
+  let gelecekFatura = null;
+  if (fs.length && fd) {
+    const top = fd.bilinen + fd.gelecekGunSayisi * u; let tl = 0;
+    for (let g = fd.ilk; g < fd.son; g = ekle(g, 1)) tl += top / fd.gun * uid * fiyat * (liste.find((a) => a.ay === ayAnahtar(g))?.asar ? K2_ORAN : 1) * (1 + KDV);
+    // dönemin çoğu ölçülmediyse tutar söylenmez: faturanın kendisi beklenir
+    gelecekFatura = { ilk: fd.ilk, son: fd.son, sm3: top, tl, bitti: fd.son <= bugunG, belirsiz: fd.tabanGun > fd.gun * 0.3 };
+  }
+  return { model: { ...model, ortSaat, gunlukTahmin: u, gunSayisiVeri: sonGunler.length, ilkVeri }, donemler, aylar: liste, buAy: liste.find((a) => a.ay === ayAnahtar(bugunG)), fiyat, uid, gelecekFatura };
 }
 
 // İGDAŞ faturası tutarlılık kontrolü: m³ × k × ÜID ≈ kWh, kWh × fiyat ≈ tüketim bedeli
