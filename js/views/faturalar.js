@@ -76,6 +76,7 @@ function formAc(st, f = {}, mevcut = false, okundu = false) {
   const deger = (k) => v[k] == null ? '' : String(v[k]).replace('.', ',');
   sayfaAc(`<h3>${mevcut ? 'Fatura' : okundu ? 'Okunan fatura' : 'Fatura ekle'}</h3>
     ${okundu ? '<div class="not">Değerleri faturayla karşılaştır, yanlış okunanı düzelt. Boş kalanları biliyorsan doldur.</div>' : ''}
+    ${okundu && f.hesap?.length ? `<div class="not">Net okunamadığı için diğer değerlerden hesaplananlar: <b>${f.hesap.map((h) => esc(ALAN.find(([a]) => a === h)[1])).join(', ')}</b></div>` : ''}
     <div class="alanlar" style="margin-top:12px">${ALAN.map(([k, ad, tip]) => `<label>${ad}<input id="f_${k}" ${tip === 'date' ? 'type="date"' : 'inputmode="decimal"'} value="${esc(tip === 'date' ? v[k] || '' : deger(k))}"></label>`).join('')}</div>
     <div id="fKontrol"></div>
     <div class="satir">${mevcut ? `<button class="btn kir" id="fSil">${ikon('sil', 18)} Sil</button>` : ''}<button class="btn" id="fVaz">Vazgeç</button><button class="btn yes" id="fKay">Kaydet</button></div>`, (k) => {

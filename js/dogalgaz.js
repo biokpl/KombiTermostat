@@ -38,8 +38,12 @@ export function ayarla(faturalar, gunluk) {
     return { oran: gun ? n / gun : 0, saat: h, gun };
   };
   const veriYok = fs.filter((f) => kapsam(f).oran < 0.5);
-  const sonVeriYok = veriYok.at(-1);
-  let taban = sonVeriYok ? sm3(sonVeriYok) / fark(sonVeriYok.ilk, sonVeriYok.son) : 0.5;
+  const gunluk1 = (f) => sm3(f) / fark(f.ilk, f.son);
+  // taban = sıcak su + ocak: ısıtmanın karıştığı (günlük tüketimi belirgin yüksek) faturalar sayılmaz
+  const enAz = Math.min(...veriYok.map(gunluk1));
+  const sonVeriYok = veriYok.filter((f) => gunluk1(f) <= Math.max(1, enAz * 2)).at(-1) || veriYok.find((f) => gunluk1(f) === enAz);
+  const taban = sonVeriYok ? gunluk1(sonVeriYok) : 0.5;
+  const eskiGun = veriYok.length ? gunluk1(veriYok.at(-1)) : taban;      // ölçüm başlamadan önceki açık günler: son faturanın ortalaması (ısıtma dahil)
   const olculen = fs.map((f) => ({ f, ...kapsam(f) })).filter((x) => x.oran >= 0.8 && x.saat >= 10);
   let oran = VARSAYILAN_ORAN, kaynak = 'varsayılan';
   if (olculen.length) {
@@ -49,14 +53,14 @@ export function ayarla(faturalar, gunluk) {
     const o = pay / payda;
     if (o > 0.3 && o < 3) { oran = o; kaynak = `${son.length} faturadan`; }
   }
-  return { taban, oran, kaynak, tabanKaynak: sonVeriYok ? `${kisa(sonVeriYok.ilk)} – ${kisa(sonVeriYok.son)} faturası` : 'varsayılan', olculenSayisi: olculen.length };
+  return { taban, eskiGun, oran, kaynak, tabanKaynak: sonVeriYok ? `${kisa(sonVeriYok.ilk)} – ${kisa(sonVeriYok.son)} faturası` : 'varsayılan', olculenSayisi: olculen.length };
 }
 
 // Ana hesap: dönemler, aylar, bu ayın durumu
 export function hesapla({ faturalar = [], gunluk = {}, sayac = {} }, bugunG = bugun()) {
   const fs = faturalar.filter((f) => f.ilk && f.son && f.m3 >= 0).sort((a, b) => a.son.localeCompare(b.son));
   const model = ayarla(fs, gunluk);
-  const { taban, oran } = model;
+  const { taban, eskiGun, oran } = model;
 
   // son 7 günün ortalama yanma saati (tahmin için); veri yoksa 0
   const sonGunler = [];
@@ -68,7 +72,7 @@ export function hesapla({ faturalar = [], gunluk = {}, sayac = {} }, bugunG = bu
   let tabanGun = 0;
   const gecmisGun = (g) => {
     const x = saat(gunluk, g);
-    if (x == null && (!ilkVeri || g < ilkVeri)) { tabanGun++; return taban; }
+    if (x == null && (!ilkVeri || g < ilkVeri)) { tabanGun++; return eskiGun; }
     return taban + oran * (x ?? ortSaat);
   };
   const gelecekGun = () => taban + oran * ortSaat;
@@ -135,6 +139,7 @@ export function faturaKontrol(f) {
   if (f.endeks?.length === 2 && f.m3 != null && Math.abs(f.endeks[1] - f.endeks[0] - f.m3) > 0.5) s.push('Endeks farkı m³ ile tutmuyor');
   if (f.m3 && f.k && f.uid && f.kwh && Math.abs(f.m3 * f.k * f.uid - f.kwh) > Math.max(0.6, f.kwh * 0.005)) s.push('m³ × katsayı × ısıl değer ≠ kWh');
   if (f.kwh && f.tl_kwh && f.tuketim_tl && Math.abs(f.kwh * f.tl_kwh - f.tuketim_tl) > Math.max(0.6, f.tuketim_tl * 0.005)) s.push('kWh × birim fiyat ≠ tüketim bedeli');
+  if (f.tuketim_tl && f.kdv != null && f.fatura_tl && Math.abs(f.tuketim_tl + f.kdv - f.fatura_tl) > Math.max(0.6, f.fatura_tl * 0.005)) s.push('Tüketim bedeli + KDV ≠ fatura tutarı');
   if (f.ilk && f.son && !(fark(f.ilk, f.son) >= 20 && fark(f.ilk, f.son) <= 40)) s.push('Okuma tarihleri arası 20–40 gün değil');
   return s;
 }
