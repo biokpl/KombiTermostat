@@ -7,11 +7,11 @@ import { program, programKirli } from './views/program.js';
 import { gaz } from './views/gaz.js';
 import { rapor } from './views/rapor.js';
 import { hava, havaYukle, havaAd } from './hava.js';
-import { ayarlar, odaDuzenle } from './views/ayarlar.js';
+import { ayarlar, ayarlarDegisti, odaDuzenle } from './views/ayarlar.js';
 import { bugun, ekle } from './dogalgaz.js';
 import { bildirimTazele } from './bildirim.js';
 
-const SURUM = '1.5.0';
+const SURUM = '1.5.1';
 const SEKMELER = [['pano', 'Ev', 'pano', 'var(--tur)'], ['program', 'Program', 'program', 'var(--mav)'], ['rapor', 'Rapor', 'rapor', 'var(--sar)'], ['gaz', 'Doğalgaz', 'gaz', 'var(--yes)'], ['ayarlar', 'Ayarlar', 'ayarlar', 'var(--mor)']];
 const GORUNUM = { pano, program, rapor, gaz, ayarlar };
 
@@ -43,8 +43,9 @@ function onbellekOku() {
 function ciz(neden) {
   const v = $('#view');
   // kullanıcı form doldururken / program boyarken arkadan gelen veri ekranı bozmasın
-  if (neden && (st.sekme === 'ayarlar' || (st.sekme === 'program' && (neden !== 'program' || programKirli())))) { ust(); return; }
-  if (neden && st.sekme === 'rapor') { ust(); return; }                                      // rapor kendi verisini çeker
+  if (neden && st.sekme === 'program' && (neden !== 'program' || programKirli())) { ust(); return; }
+  if (neden && st.sekme === 'rapor' && neden !== 'veri') { ust(); return; }                  // rapor kendi verisini çeker; yalnız tam yenilemede baştan
+  if (neden && st.sekme === 'ayarlar' && !ayarlarDegisti(st)) { ust(); return; }             // değişen değer yoksa dokunma
   if (neden && $('#perde')) { ust(); return; }                                               // açık alt sayfa varken alttakini yeniden çizme
   if (!neden) { v.classList.add('anim'); clearTimeout(v._anim); v._anim = setTimeout(() => v.classList.remove('anim'), 600); }
   const y = window.scrollY;
@@ -130,12 +131,25 @@ async function gecmisYukle() {
 async function veriYukle() {
   const q = (bas) => `&orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${bas}"`)}`;
   const [faturalar, gunluk, sayac] = await Promise.all([oku('faturalar'), oku('gunluk', q(ekle(bugun(), -400))), oku('sayac')]);
-  Object.assign(st, { faturalar: faturalar || {}, gunluk: gunluk || {}, sayac: sayac || {} });
+  Object.assign(st, { faturalar: faturalar || {}, gunluk: gunluk || {}, sayac: sayac || {}, gecmisGun: {} });   // rapor günleri de baştan okunur
   await gecmisYukle();
 }
 
+// Yeni sürüm inince uygulama kendini bir kez yeniler; açık form, kaydedilmemiş program ya da hedef seçimi varsa bitmesini bekler
+let swKayit = null, yeniSurum = false;
+function surumTakip() {
+  if (!('serviceWorker' in navigator)) return;
+  const sw = navigator.serviceWorker;
+  if (sw.controller) sw.addEventListener('controllerchange', () => { if (yeniSurum) return; yeniSurum = true; surumGec(); setInterval(surumGec, 3000); });
+  sw.register('sw.js').then((r) => { swKayit = r; }).catch(() => {});
+}
+function surumGec() {
+  if (!$('#view') || $('#perde') || $('#ayarUygula') || programKirli()) return;
+  location.reload();
+}
+
 async function basla() {
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  surumTakip();
   const onceden = onbellekOku();
   canliBekle();
   if (onceden) { kabuk(); ciz(); }                               // giriş doğrulanırken son bilinen ekran
@@ -165,7 +179,15 @@ async function basla() {
   havaTazele(); setInterval(havaTazele, 30 * 6e4);
   setInterval(async () => { await gecmisYukle().catch(() => {}); try { st.gunluk = { ...st.gunluk, ...(await oku('gunluk', `&orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${ekle(bugun(), -2)}"`)}`) || {}) }; } catch {} if (st.sekme === 'pano' || st.sekme === 'gaz') ciz('gecmis'); }, 600000);
   setInterval(ust, 30000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (akislar.length) canliBekle(); akislar.forEach((a) => a.yenile()); gecmisYukle().then(() => ciz('gecmis')).catch(() => {}); } });
+  let gizlendi = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { gizlendi = Date.now(); return; }
+    canliBekle(); akislar.forEach((a) => a.yenile());
+    if (Date.now() - gizlendi < 60000) { gecmisYukle().then(() => ciz('gecmis')).catch(() => {}); return; }
+    // bir dakikadan uzun kapalı kaldıysa bütün sayfaların verisi tazelenir
+    swKayit?.update().catch(() => {});
+    veriYukle().then(() => { onbellekYaz(); ciz('veri'); }).catch(() => {}); havaTazele();
+  });
 }
 
 basla();

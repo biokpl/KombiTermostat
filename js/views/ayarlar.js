@@ -36,7 +36,13 @@ const satir = ({ id, ik, renk, ad, alt = '', deger = '', ok = true, sag = '' }) 
 const dSatir = (a, k) => satir({ id: `data-d="${k}"`, ik: D[k][2], renk: D[k][3], ad: D[k][0], deger: yazD(a, k) });
 const grup = (ad, ic, not = '') => `<section class="ag"><h2>${ad}</h2><div class="ag-ic">${ic}</div>${not ? `<p>${not}</p>` : ''}</section>`;
 
+// Sayfada görünen değerler: arkadan gelen veri bunları değiştirdiyse sayfa yeniden çizilir
+let cizilen = '', bildAcik = false;
+const imza = (st) => { const d = st.durum || {}; return JSON.stringify([d.a, d.a2, (d.s || []).map((s) => ({ ...s, yas: 0 })), oturum.user?.email]); };
+export const ayarlarDegisti = (st) => imza(st) !== cizilen;
+
 export function ayarlar(st, kok) {
+  cizilen = imza(st);
   const d = st.durum || {}, a = d.a || {}, a2 = d.a2;
   const ad = oturum.user?.displayName || 'Google hesabı';
   kok.innerHTML = `
@@ -50,7 +56,7 @@ export function ayarlar(st, kok) {
     a2.hiz_n ? `Öğrenilen ısınma hızı: saatte yaklaşık ${sayiTR(a2.hiz / 100, 1)} °C.` : 'Evin ısınma hızı, kombi birkaç kez hedefe ulaşınca öğrenilir.') : ''}
     ${grup('Koruma ve sınırlar', ['ust', 'donma'].map((k) => dSatir(a, k)).join('') + satir({ id: 'id="gelismis"', ik: 'ayarlar', renk: '#8f9bab', ad: 'Kombi çalışma ayarları', alt: 'Hassasiyet, yanma, bekleme ve mola süreleri' }))}
     ${grup('Kombi ünitesi', satir({ id: 'id="isik"', ik: 'ampul', renk: '#3ecf8e', ad: 'Işık renkleri ve düğme', alt: 'Ünitenin üstündeki ışık ne anlatıyor' }) + dSatir(a, 'led') + dSatir(a, 'hizli_dk') + satir({ id: 'id="cihaz"', ik: 'islem', renk: '#8f9bab', ad: 'Cihaz bilgisi', deger: d.surum ? esc(d.surum) : '–' }))}
-    ${grup('Uygulama', satir({ id: '', ik: 'zil', renk: '#f2c94c', ad: 'Bildirimler', alt: 'Pil azalınca, sensör susunca, pencere açık kalınca', sag: anahtar('swBild', false) }) + satir({ id: 'id="modlar"', ik: 'bilgi', renk: '#5aa9ff', ad: 'Modlar nasıl çalışır' }))}
+    ${grup('Uygulama', satir({ id: '', ik: 'zil', renk: '#f2c94c', ad: 'Bildirimler', alt: 'Pil azalınca, sensör susunca, pencere açık kalınca', sag: anahtar('swBild', bildAcik) }) + satir({ id: 'id="modlar"', ik: 'bilgi', renk: '#5aa9ff', ad: 'Modlar nasıl çalışır' }))}
     ${grup('Hesap', satir({ id: '', ik: 'kullanici', renk: '#b07cff', ad: esc(ad), alt: esc(oturum.user?.email || ''), sag: '<button class="btn kucuk" id="cikis">Çıkış</button>' }))}
     <div class="surum">Kombi Termostat ${esc(st.surum)}</div>`;
   degerBagla(st, kok, () => { if (st.sekme === 'ayarlar') ayarlar(st, kok); });
@@ -72,7 +78,7 @@ export function ayarlar(st, kok) {
   const bd = $('#swBild', kok); bd.setAttribute('aria-label', 'Bildirimler'); bd.disabled = true;
   const bildCiz = async () => {
     const ac = await bildirimAcik().catch(() => false);
-    bd.disabled = !destek(); bd.classList.toggle('acik', ac); bd.setAttribute('aria-checked', ac);
+    bildAcik = ac; bd.disabled = !destek(); bd.classList.toggle('acik', ac); bd.setAttribute('aria-checked', ac);
     bd.onclick = async () => {
       bd.disabled = true;
       try { if (ac) { await bildirimKapat(); toast('Bildirimler kapatıldı'); } else { await bildirimAc(); toast('Açıldı, birazdan deneme bildirimi gelecek', 4000); } }
