@@ -69,6 +69,7 @@ function durumBilgi(d) {
 
 // hedefe kalan süre tahmini (öğrenilen ısınma hızıyla)
 function varisTahmin(d) {
+  if (d.role && !d.hizli && d.ref != null && d.hedef != null && d.ref >= d.hedef) return ` · ${derece(d.hedef + (d.a?.hist ?? 30))}°'de duracak`;   // hedefi biraz geçip durur
   const hiz = d.a2?.hiz; if (!d.role || !hiz || d.ref == null || d.hedef == null || d.ref >= d.hedef) return '';
   const dk = Math.round((d.hedef - d.ref) / hiz * 60);
   return dk > 0 && dk < 600 ? ` · ~${dakika(dk)}'da hedefte` : '';
@@ -103,11 +104,12 @@ export function pano(st, kok) {
   const odalar = (d.s || []).map((s) => odaKarti(st, s, d)).join('');
 
   // bugün / dün tahmini gaz ve tutar
-  let ozet = '';
+  let ozet = '', para = '';
   try {
     const r = hesapla({ faturalar: Object.values(st.faturalar || {}), gunluk: st.gunluk || {}, sayac: st.sayac || {} });
     const m = r.model, tl = (sm3) => sm3 * r.uid * r.fiyat * 1.2;
     const gun = (dk) => m.taban + m.oran * dk / 60;
+    para = `<div class="para"><div><span>Bugün gaz</span><b>~${sayiTR(tl(gun(d.bugun_dk)), 0)} ₺</b></div><div><span>Gaz fiyatı</span><b>${sayiTR(tl(1), 2)} ₺<small> / sm³</small></b></div></div>`;
     ozet = `<div class="ist">
       <div><span>Bugün</span><b>${dakika(d.bugun_dk)}</b><em>${d.bugun_cevrim} kez · ~${sayiTR(gun(d.bugun_dk), 1)} sm³ · ~${sayiTR(tl(gun(d.bugun_dk)), 0)} ₺</em></div>
       <div><span>Dün</span><b>${dakika(d.dun_dk)}</b><em>${d.dun_cevrim} kez · ~${sayiTR(gun(d.dun_dk), 1)} sm³ · ~${sayiTR(tl(gun(d.dun_dk)), 0)} ₺</em></div>
@@ -125,6 +127,7 @@ export function pano(st, kok) {
     ${d.pencere ? `<div class="uyari mav">${ikon('pencere', 18)}<div><b>${esc(d.pencere_ad || 'Bir odada')}</b> sıcaklık hızla düştü: pencere açık olabilir. Isıtma ${d.pencere} dk durduruldu.<button class="bag" id="pencereKapat">Pencereyi kapattım</button></div></div>` : ''}
     ${st.bekleyenIstek ? `<div class="uyari gri"><div class="donen kucuk"></div><div>İstek gönderildi, kombi ünitesi birkaç saniye içinde uygulayacak…</div></div>` : ''}
     <section class="kahraman" style="--vurgu:${renk}">
+      ${para}
       <div class="kadran">
         ${kadran(d, hedefGoster, renk)}
         <div class="kd-orta">
