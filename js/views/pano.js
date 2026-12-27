@@ -31,7 +31,7 @@ let olcer = null;
 function durumEtiketi(db, nabiz) {
   olcer ??= document.createElement('canvas').getContext('2d');
   olcer.font = `650 13px ${getComputedStyle(document.body).fontFamily}`;
-  const R = 111, IK = 14, ARA = 6, w = olcer.measureText(db.y).width + db.y.length * .2, L = IK + ARA + w + (nabiz ? 13 : 0);
+  const R = 109, IK = 14, ARA = 6, w = olcer.measureText(db.y).width + db.y.length * .2, L = IK + ARA + w + (nabiz ? 13 : 0);
   const aci = (s) => 90 + (L / 2 - s) / R * 180 / Math.PI;       // s: etiketin solundan uzaklık
   const n = (s, r) => { const x = aci(s) * Math.PI / 180; return `${(150 + r * Math.cos(x)).toFixed(2)} ${(150 + r * Math.sin(x)).toFixed(2)}`; };
   const yay = (a, z, r) => `M${n(a, r)}A${r} ${r} 0 0 0 ${n(z, r)}`, [ix, iy] = n(IK / 2, R).split(' ');
