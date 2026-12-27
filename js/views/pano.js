@@ -60,10 +60,13 @@ function kadran(d, hedefGoster, renk, db) {
     <defs>
       <radialGradient id="kdZemin" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="${renk}" stop-opacity=".16"/><stop offset=".55" stop-color="${renk}" stop-opacity=".04"/><stop offset="1" stop-color="${renk}" stop-opacity="0"/></radialGradient>
       <radialGradient id="kdCam" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="#3a4656"/><stop offset=".6" stop-color="#121820"/><stop offset="1" stop-color="#090c11"/></radialGradient>
+      <radialGradient id="kdYansi" gradientUnits="userSpaceOnUse" cx="150" cy="150" r="90"><stop offset="0" stop-color="${renk}" stop-opacity=".12"/><stop offset=".4" stop-color="${renk}" stop-opacity=".17"/><stop offset=".7" stop-color="${renk}" stop-opacity=".26"/><stop offset=".88" stop-color="${renk}" stop-opacity=".34"/><stop offset="1" stop-color="${renk}" stop-opacity=".42"/></radialGradient><linearGradient id="kdVurgu" gradientUnits="userSpaceOnUse" x1="118" y1="0" x2="182" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff" stop-opacity=".4"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset=".7" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><radialGradient id="kdYansiX" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(150 58) scale(80 84)"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".3" stop-color="#fff" stop-opacity=".86"/><stop offset=".55" stop-color="#fff" stop-opacity=".5"/><stop offset=".8" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="kdYansiM" maskUnits="userSpaceOnUse" x="60" y="58" width="180" height="92"><rect x="60" y="58" width="180" height="92" fill="url(#kdYansiX)"/></mask>
       <filter id="kdIsik" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
     </defs>
     <circle cx="150" cy="150" r="132" fill="url(#kdZemin)" class="kd-zemin"/>
     <circle cx="150" cy="150" r="90" class="kd-ic"/>
+    <circle cx="150" cy="150" r="89.5" fill="url(#kdYansi)" mask="url(#kdYansiM)"/>
+    <path d="M${n(249, 90).join(' ')}A90 90 0 0 1 ${n(291, 90).join(' ')}" fill="none" stroke="url(#kdVurgu)" stroke-width="1.3"/>
     ${s}
     ${durumEtiketi(db, !!d.role)}
   </svg>`;
