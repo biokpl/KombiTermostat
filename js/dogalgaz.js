@@ -9,7 +9,9 @@
 export const LIMIT = { 1: 260.54, 2: 286.77, 3: 278.29, 4: 192.55, 5: 119.96, 6: 45.45, 7: 31.10, 8: 26.72, 9: 29.23, 10: 43.73, 11: 136.01, 12: 259.35 };
 export const K2_ORAN = 21.318545 / 13.943545;   // İGDAŞ Aralık 2026: 2. kademe / 1. kademe birim fiyatı
 export const KDV = 0.20;
-const VARSAYILAN_ORAN = 1.1;                    // sm³ / yanma saati (≈11,5 kW ortalama alev); ilk faturayla ayarlanır
+const VARSAYILAN_ORAN = 0.65;                   // sm³ / yanma saati: 25–27 Aralık 2026 sayaç farkından (0,5–0,8); ilk ölçümlü faturayla ayarlanır
+// Tasarruf karşılaştırması: bu sistemden önce ev ~26° idi, şimdi ~22°. Eski düzenin tüketimi, sistemden önceki son ısıtmalı faturadan gelir.
+const SISTEM = '2026-12-21', ESKI_IC = 26, ILK_BEKLENTI = 0.7;   // ILK_BEKLENTI: ölçüm birikene kadar yeni düzenin eskiye oranı
 
 // --- tarih yardımcıları ('YYYY-AA-GG', UTC gün aritmetiği) ---
 export const g2t = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
@@ -57,7 +59,7 @@ export function ayarla(faturalar, gunluk) {
 }
 
 // Ana hesap: dönemler, aylar, bu ayın durumu
-export function hesapla({ faturalar = [], gunluk = {}, sayac = {} }, bugunG = bugun()) {
+export function hesapla({ faturalar = [], gunluk = {}, sayac = {} }, bugunG = bugun(), dis = {}) {
   const fs = faturalar.filter((f) => f.ilk && f.son && f.m3 >= 0).sort((a, b) => a.son.localeCompare(b.son));
   const model = ayarla(fs, gunluk);
   const { taban, eskiGun, oran } = model;
@@ -79,8 +81,19 @@ export function hesapla({ faturalar = [], gunluk = {}, sayac = {} }, bugunG = bu
     const kat = t > 0 ? Math.min(2, mevsim(bugunG) / (t / fark(sf.ilk, sf.son))) : 1;
     const olc = [];
     for (let i = 1; i <= 14; i++) { const g = ekle(bugunG, -i), x = saat(gunluk, g); if (g >= sf.son && x != null) olc.push(x); }
-    const w = olc.length / (olc.length + 7), olcIsi = olc.length ? oran * olc.reduce((a, b) => a + b, 0) / olc.length : 0;
-    u = taban + (1 - w) * sfIsi * kat + w * olcIsi;
+    const eskiDuzen = sf.ilk < SISTEM;                          // bu fatura sistemden önceki alışkanlığı gösterir: payı küçük, ölçüm çabuk ağır basar
+    const w = olc.length / (olc.length + (eskiDuzen ? 3 : 7)), olcIsi = olc.length ? oran * olc.reduce((a, b) => a + b, 0) / olc.length : 0;
+    u = taban + (1 - w) * sfIsi * kat * (eskiDuzen ? ILK_BEKLENTI : 1) + w * olcIsi;
+  }
+  // eski düzende bir gün ne yakardı? (dış hava biliniyorsa ona, yoksa mevsime göre)
+  const ef = fs.filter((f) => f.ilk < SISTEM && sm3(f) / fark(f.ilk, f.son) - taban > 0.5).at(-1);
+  let eskiGunu = null;
+  if (ef) {
+    const isi = sm3(ef) / fark(ef.ilk, ef.son) - taban, gs = [];
+    for (let g = ef.ilk; g < ef.son; g = ekle(g, 1)) gs.push(g);
+    const ms = (g) => Math.max(0, LIMIT[+g.slice(5, 7)] / ayGun(+g.slice(0, 4), +g.slice(5, 7)) - 0.9), mOrt = gs.reduce((t, g) => t + ms(g), 0) / gs.length;
+    const hs = gs.map((g) => dis[g]?.ort).filter((x) => x != null), hOrt = hs.length >= gs.length * 0.7 ? hs.reduce((a, b) => a + b, 0) / hs.length : 7.9;
+    eskiGunu = (g) => taban + isi * (dis[g]?.ort != null && g <= bugunG ? Math.max(0, ESKI_IC - dis[g].ort) / (ESKI_IC - hOrt) : Math.min(2, ms(g) / mOrt));
   }
   let tabanGun = 0;
   const gecmisGun = (g) => {
@@ -149,7 +162,14 @@ export function hesapla({ faturalar = [], gunluk = {}, sayac = {} }, bugunG = bu
     const top = fd.bilinen + fd.gelecekGunSayisi * u; let tl = 0;
     for (let g = fd.ilk; g < fd.son; g = ekle(g, 1)) tl += top / fd.gun * uid * fiyat * (liste.find((a) => a.ay === ayAnahtar(g))?.asar ? K2_ORAN : 1) * (1 + KDV);
     // dönemin çoğu ölçülmediyse tutar söylenmez: faturanın kendisi beklenir
-    gelecekFatura = { ilk: fd.ilk, son: fd.son, sm3: top, tl, bitti: fd.son <= bugunG, belirsiz: fd.tabanGun > fd.gun * 0.3 };
+    // şimdiye kadar biriken: sayaç okuması varsa ondan, sonrası yanma süresinden
+    const bir = fiyat * uid * (1 + KDV), gunKesri = Math.max(0, Math.min(1, (Date.now() - new Date(`${bugunG}T00:00`).getTime()) / 864e5));
+    const o = okumalar.filter(([g]) => g > fd.ilk && g <= bugunG && g <= fd.son).at(-1);
+    let birikmis = o && sonEndeks != null && o[1] >= sonEndeks ? (o[1] - sonEndeks) * sonK : 0, eskiBirikmis = 0, eskiTop = 0;
+    for (let g = o && birikmis ? o[0] : fd.ilk; g < fd.son && g <= bugunG; g = ekle(g, 1)) birikmis += g < bugunG ? gecmisGun(g) : taban * gunKesri + oran * (saat(gunluk, g) ?? 0);
+    if (eskiGunu) for (let g = fd.ilk; g < fd.son; g = ekle(g, 1)) { const x = eskiGunu(g); eskiTop += x; if (g <= bugunG) eskiBirikmis += g < bugunG ? x : x * gunKesri; }
+    const eski = eskiGunu && fd.ilk >= ekle(SISTEM, -3) ? { tl: eskiTop * bir, tasarruf: Math.max(0, eskiTop - top) * bir, simdiye: Math.max(0, eskiBirikmis - birikmis) * bir, yuzde: Math.max(0, 1 - top / eskiTop) * 100 } : null;
+    gelecekFatura = { birikmis, birikmisTl: birikmis * bir, eski, gun: fd.gun, gecen: Math.min(fd.gun, fark(fd.ilk, bugunG) + 1), ilk: fd.ilk, son: fd.son, sm3: top, tl, bitti: fd.son <= bugunG, belirsiz: fd.tabanGun > fd.gun * 0.3 };
   }
   return { model: { ...model, ortSaat, gunlukTahmin: u, gunSayisiVeri: sonGunler.length, ilkVeri }, donemler, aylar: liste, buAy: liste.find((a) => a.ay === ayAnahtar(bugunG)), fiyat, uid, gelecekFatura };
 }

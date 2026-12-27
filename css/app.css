@@ -55,6 +55,20 @@ header .bos{flex:1}
 .para span{display:block;font-size:11.5px;color:var(--s);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
 .para b{font-size:19px;font-weight:600}.para small{font-size:12px;color:var(--s);font-weight:500}
 @media (max-width:385px){.para span{font-size:10.5px;letter-spacing:.03em}.para b{font-size:17px}.para small{font-size:11px}}
+/* tasarruf satırı → dokununca fatura ayrıntısı */
+.fk{padding:0}
+.fk-t{display:flex;align-items:center;gap:12px;width:100%;padding:16px;background:none;border:0;color:inherit;text-align:left;cursor:pointer}
+.fk-t>svg:first-child{color:var(--yes);flex:none}.fk-y{flex:1;min-width:0}.fk-y b{display:block;font-size:15px;font-weight:600}.fk-y small{font-size:12.5px;color:var(--s)}.fk-t strong{font-size:22px;font-weight:400;color:var(--yes)}
+.fk-ok{color:var(--s);flex:none;margin-left:-4px;transition:transform .25s}.fk.acik .fk-ok{transform:rotate(180deg)}
+.fk-ic{display:none}.fk.acik .fk-ic{display:block}
+.fk-ic>div{padding:0 16px 1px}.fk-ic h2{border-top:1px solid var(--cizgi);padding-top:15px}
+.fk-ust{display:grid;grid-template-columns:1fr 1fr;margin-bottom:16px}.fk-ust div+div{border-left:1px solid var(--cizgi);padding-left:16px}
+.fk-ust b{display:block;font-size:28px;font-weight:350;letter-spacing:-.02em;line-height:1.15}.fk-ust span{font-size:12.5px;color:var(--s)}
+.fk-c{display:grid;grid-template-columns:86px 1fr 62px;align-items:center;gap:8px;font-size:12.5px;color:var(--s);margin-top:9px}
+.fk-c i{position:relative;height:10px;border-radius:5px;overflow:hidden}.fk-c u,.fk-c s{position:absolute;left:0;top:0;bottom:0;border-radius:5px;text-decoration:none}
+.fk-c u{background:rgba(255,157,63,.28)}.fk-c s{background:#ff9d3f}.fk-c.eski u{background:#3a4452}
+.fk-c em{font-style:normal;text-align:right;white-space:nowrap;color:var(--y)}.fk-c.eski em{color:var(--s)}
+.fk-n{font-size:12.5px;color:var(--yes);margin:13px 0 16px}
 /* kahraman: kadran */
 .kahraman{position:relative;overflow:hidden;padding:10px 16px 16px;background:radial-gradient(80% 55% at 50% 30%,color-mix(in srgb,var(--vurgu) 14%,transparent),transparent 70%),linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.008)),var(--k)}
 .kadran{position:relative;width:min(320px,100%);margin:0 auto}

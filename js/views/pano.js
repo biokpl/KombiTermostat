@@ -95,6 +95,24 @@ function odaKarti(st, s, d) {
   </button>`;
 }
 
+const yuv = (x) => Math.round(x / 10) * 10;
+const gunAy = (g) => `${+g.slice(8, 10)} ${AYLAR[+g.slice(5, 7) - 1]}`;
+let faturaAcik = false;
+// tasarruf satırı; dokununca faturanın ayrıntısı açılır: şimdiye kadar biriken, dönem sonu tahmini, eski düzenle karşılaştırma
+function faturaKarti(f) {
+  const e = f.eski, buyuk = Math.max(e.tl, f.tl), w = (x) => `${Math.max(2, x / buyuk * 100).toFixed(1)}%`, tl = (x) => `~${sayiTR(yuv(x), 0)} ₺`;
+  return `<section class="k fk ${faturaAcik ? 'acik' : ''}" id="fk">
+    <button class="fk-t" id="fkAc" aria-expanded="${faturaAcik}" aria-controls="fkIc">${ikon('yaprak', 22)}<span class="fk-y"><b>Bu dönem ${tl(e.tasarruf)} tasarruf</b><small>Eski düzende ${tl(e.tl)} gelirdi</small></span><strong>%${sayiTR(e.yuzde, 0)}</strong><svg class="fk-ok" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.500l6 6 6-6"/></svg></button>
+    <div class="fk-ic" id="fkIc"><div>
+      <h2>${AYLAR[+f.son.slice(5, 7) - 1]} faturası <small>${gunAy(f.ilk)} – ${gunAy(f.son)}</small></h2>
+      <div class="fk-ust"><div><b>${tl(f.birikmisTl)}</b><span>Şimdiye kadar · ${f.gecen}. gün</span></div><div><b>${tl(f.tl)}</b><span>Fatura tahmini</span></div></div>
+      <div class="fk-c"><span>Bu sistemle</span><i><u style="width:${w(f.tl)}"></u><s style="width:${w(f.birikmisTl)}"></s></i><em>${tl(f.tl)}</em></div>
+      <div class="fk-c eski"><span>Eski düzende</span><i><u style="width:${w(e.tl)}"></u></i><em>${tl(e.tl)}</em></div>
+      <div class="fk-n">Şimdiden ${tl(e.simdiye)} tasarruf ettin</div>
+    </div></div>
+  </section>`;
+}
+
 export function pano(st, kok) {
   const d = st.durum;
   if (!d) { kok.innerHTML = '<div class="yukleniyor"><div class="donen"></div>Kombi ünitesinden veri bekleniyor…</div>'; return; }
@@ -106,12 +124,13 @@ export function pano(st, kok) {
   const odalar = (d.s || []).map((s) => odaKarti(st, s, d)).join('');
 
   // bugün / dün tahmini gaz ve tutar
-  let ozet = '', para = '';
+  let ozet = '', para = '', fatura = '';
   try {
-    const r = hesapla({ faturalar: Object.values(st.faturalar || {}), gunluk: st.gunluk || {}, sayac: st.sayac || {} });
+    const r = hesapla({ faturalar: Object.values(st.faturalar || {}), gunluk: st.gunluk || {}, sayac: st.sayac || {} }, undefined, hava.gunluk);
     const f = r.gelecekFatura, m = r.model, tl = (sm3) => sm3 * r.uid * r.fiyat * 1.2;
     const gun = (dk) => m.taban + m.oran * dk / 60;
     para = `<div class="para"><div><span>Bugün gaz</span><b>~${sayiTR(tl(gun(d.bugun_dk)), 0)} ₺</b></div>${f ? `<button id="paraFatura"><span>${AYLAR[+f.son.slice(5, 7) - 1]} faturası</span><b>${f.belirsiz ? '<small>Faturanı ekle ›</small>' : `~${sayiTR(Math.round(f.tl / 10) * 10, 0)} ₺`}</b></button>` : ''}<div><span>Gaz fiyatı</span><b>${sayiTR(tl(1), 2)} ₺<small> / sm³</small></b></div></div>`;
+    if (f && !f.belirsiz && f.eski) fatura = faturaKarti(f);
     ozet = `<div class="ist">
       <div><span>Bugün</span><b>${dakika(d.bugun_dk)}</b><em>${d.bugun_cevrim} kez · ~${sayiTR(gun(d.bugun_dk), 1)} sm³ · ~${sayiTR(tl(gun(d.bugun_dk)), 0)} ₺</em></div>
       <div><span>Dün</span><b>${dakika(d.dun_dk)}</b><em>${d.dun_cevrim} kez · ~${sayiTR(gun(d.dun_dk), 1)} sm³ · ~${sayiTR(tl(gun(d.dun_dk)), 0)} ₺</em></div>
@@ -152,6 +171,7 @@ export function pano(st, kok) {
       <div class="satir"><button class="btn ${d.hizli ? 'kir' : 'ana'} tam" id="hizli">${d.hizli ? `${ikon('kapat', 18)} Hızlı ısıtmayı durdur · ${d.hizli} dk kaldı` : `${ikon('alev', 18)} Hızlı ısıt · ${a.hizli_dk || 30} dk`}</button></div>
     </section>
 
+    ${fatura}
     <section class="k"><h2>Mod</h2>
       <div class="sec ikonlu" id="mod">${[1, 2, 3, 0].map((m) => `<button data-m="${m}" class="${d.mod === m ? 's' : ''}" style="--r:${MOD_RENK[m]}">${ikon(MOD_IK[m], 20)}<span>${MOD[m]}</span></button>`).join('')}</div>
       <div class="not">${MOD_NOT(a)[d.mod] || ''}</div>
@@ -186,6 +206,7 @@ export function pano(st, kok) {
   }
   const gi = $('#geciciIptal', kok); if (gi) gi.onclick = () => gonder(st, 'gecici', { h: '0' }, 'Programa dönülüyor');
   const pk = $('#pencereKapat', kok); if (pk) pk.onclick = () => gonder(st, 'pencere', {}, 'Isıtma yeniden açılıyor');
+  const fa = $('#fkAc', kok); if (fa) fa.onclick = () => { faturaAcik = !faturaAcik; $('#fk', kok).classList.toggle('acik', faturaAcik); fa.setAttribute('aria-expanded', faturaAcik); };
   const pf = $('#paraFatura', kok); if (pf) pf.onclick = () => document.querySelector('nav [data-sekme="gaz"]')?.click();
   $('#hizli', kok).onclick = () => gonder(st, 'hizli', { dk: String(d.hizli ? 0 : a.hizli_dk || 30) }, d.hizli ? 'Hızlı ısıtma durduruluyor' : 'Hızlı ısıtma başlıyor');
   $$('#mod button', kok).forEach((b) => b.onclick = () => {
