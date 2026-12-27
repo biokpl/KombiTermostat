@@ -4,7 +4,7 @@ import { kombiyeGonder } from '../db.js';
 import { zamanGrafik, grafikBagla } from '../grafik.js';
 import { hava, havaAralik } from '../hava.js';
 import { hesapla, AYLAR } from '../dogalgaz.js';
-import { alev } from '../alev.js';
+import { sahne } from '../sahne.js';
 
 export const MOD = ['Kapalı', 'Otomatik', 'Sabit', 'Tatil'];
 export const MOD_IK = ['guc', 'takvim', 'termometre', 'bavul'];
@@ -165,7 +165,7 @@ export function pano(st, kok) {
       ${ozet}
     </section>`;
 
-  alev($('.kahraman', kok), d.role && !d.pencere && yas <= 180);   // eski veriyle alev gösterme
+  sahne($('.kahraman', kok), d.role && !d.pencere && yas <= 180);   // eski veriyle alev gösterme
   grafikBagla(kok);
   const degistir = (f) => {
     if (d.mod === 0) return;
