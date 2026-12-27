@@ -26,7 +26,22 @@ export function yasHesap(d) {
 // ---------- kadran ----------
 const LO = 12, HI = 30;
 const aci = (v) => 135 + Math.max(0, Math.min(1, (v / 100 - LO) / (HI - LO))) * 270;
-function kadran(d, hedefGoster, renk) {
+// durum etiketi: zemini, ikonu ve yazısı halkanın altındaki boşlukta aynı kavisi izler
+let olcer = null;
+function durumEtiketi(db, nabiz) {
+  olcer ??= document.createElement('canvas').getContext('2d');
+  olcer.font = `650 13px ${getComputedStyle(document.body).fontFamily}`;
+  const R = 111, IK = 14, ARA = 6, w = olcer.measureText(db.y).width + db.y.length * .2, L = IK + ARA + w + (nabiz ? 13 : 0);
+  const aci = (s) => 90 + (L / 2 - s) / R * 180 / Math.PI;       // s: etiketin solundan uzaklık
+  const n = (s, r) => { const x = aci(s) * Math.PI / 180; return `${(150 + r * Math.cos(x)).toFixed(2)} ${(150 + r * Math.sin(x)).toFixed(2)}`; };
+  const yay = (a, z, r) => `M${n(a, r)}A${r} ${r} 0 0 0 ${n(z, r)}`, [ix, iy] = n(IK / 2, R).split(' ');
+  return `<g class="kd-durum ${db.s}"><path d="${yay(0, L, R)}" class="kd-dz"/>
+    <g transform="translate(${ix} ${iy}) rotate(${(aci(IK / 2) - 90).toFixed(2)}) translate(${-IK / 2} ${-IK / 2})">${ikon(db.ik, IK)}</g>
+    <path id="kdYol" d="${yay(IK + ARA - 6, IK + ARA + w + 6, R + 4.6)}" fill="none"/><text><textPath href="#kdYol" startOffset="50%">${db.y}</textPath></text>
+    ${nabiz ? `<circle cx="${n(L - 3, R).split(' ')[0]}" cy="${n(L - 3, R).split(' ')[1]}" r="3.2" class="kd-nabiz"/>` : ''}</g>`;
+}
+
+function kadran(d, hedefGoster, renk, db) {
   const R = 118, C = 150, nok = (a, r) => { const x = a * Math.PI / 180; return [C + r * Math.cos(x), C + r * Math.sin(x)]; };
   const ref = d.ref, aRef = ref == null ? null : aci(ref), aHed = hedefGoster == null ? null : aci(hedefGoster);
   let cizgiler = '';
@@ -52,6 +67,7 @@ function kadran(d, hedefGoster, renk) {
     ${[LO, 18, 24, HI].map(etiket).join('')}
     ${aRef != null ? `<line x1="${rx1.toFixed(1)}" y1="${ry1.toFixed(1)}" x2="${rx2.toFixed(1)}" y2="${ry2.toFixed(1)}" class="kd-ref"/>` : ''}
     ${aHed != null ? `<circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="11" fill="${renk}" opacity=".55" filter="url(#kdIsik)"/><circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="8" class="kd-dugme" style="stroke:${renk}"/>` : ''}
+    ${durumEtiketi(db, !!d.role)}
   </svg>`;
 }
 
@@ -148,8 +164,7 @@ export function pano(st, kok) {
     <section class="kahraman" style="--vurgu:${renk}">
       ${para}
       <div class="kadran">
-        ${kadran(d, hedefGoster, renk)}
-        <div class="durum"><span class="cip ${db.s}">${ikon(db.ik, 15)} ${db.y}${d.role ? '<i class="nabiz"></i>' : ''}</span></div>
+        ${kadran(d, hedefGoster, renk, db)}
         <div class="kd-orta">
           <div class="kd-ust">${esc(d.ref_ad || 'oda sensörü yok')}</div>
           <div class="kd-t">${d.ref == null ? '–' : derece(d.ref)}<sup>°</sup></div>
