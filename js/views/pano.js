@@ -10,12 +10,6 @@ import { disariHtml, disariBagla } from './disari.js';
 export const MOD = ['Kapalı', 'Otomatik', 'Sabit', 'Tatil'];
 export const MOD_IK = ['guc', 'takvim', 'termometre', 'bavul'];
 export const MOD_RENK = ['var(--mor)', 'var(--yes)', 'var(--tur)', 'var(--mav)'];
-const MOD_NOT = (a) => [
-  `Kombi kapalı. Yalnız bir oda ${derece(a.donma)} °C altına inerse donma koruması çalışır.`,
-  'Haftalık programa göre çalışır.',
-  `Gün boyu ${derece(a.sabit)} °C tutar.`,
-  `Evde yokken en soğuk oda ${derece(a.tatil)} °C altına inmesin diye çalışır.`,
-];
 const SLOT = ['Eko', 'Konfor', 'Gece'];
 const SLOT_IK = ['yaprak', 'gunes', 'ay'];
 export const ODA_RENK = ['#9aa7b8', '#ff8a3d', '#c08bff', '#4fd6b0', '#9aa7b8'];
@@ -32,7 +26,7 @@ export function yasHesap(d) {
 // ---------- kadran ----------
 const LO = 12, HI = 30;
 const aci = (v) => 135 + Math.max(0, Math.min(1, (v / 100 - LO) / (HI - LO))) * 270;
-function kadran(d, hedefGoster, renk) {
+function kadran(d, hedefGoster, renk, db) {
   const R = 118, C = 150, nok = (a, r) => { const x = a * Math.PI / 180; return [C + r * Math.cos(x), C + r * Math.sin(x)]; };
   const ref = d.ref, aRef = ref == null ? null : aci(ref), aHed = hedefGoster == null ? null : aci(hedefGoster);
   let cizgiler = '';
@@ -58,6 +52,8 @@ function kadran(d, hedefGoster, renk) {
     ${[LO, 18, 24, HI].map(etiket).join('')}
     ${aRef != null ? `<line x1="${rx1.toFixed(1)}" y1="${ry1.toFixed(1)}" x2="${rx2.toFixed(1)}" y2="${ry2.toFixed(1)}" class="kd-ref"/>` : ''}
     ${aHed != null ? `<circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="11" fill="${renk}" opacity=".55" filter="url(#kdIsik)"/><circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="8" class="kd-dugme" style="stroke:${renk}"/>` : ''}
+    <path id="kdYol" d="M${nok(150, 115).map((x) => x.toFixed(1))}A115 115 0 0 0 ${nok(30, 115).map((x) => x.toFixed(1))}" fill="none"/>
+    <text class="kd-durum ${db.s}"><textPath href="#kdYol" startOffset="50%">${db.y}</textPath></text>
   </svg>`;
 }
 
@@ -143,6 +139,9 @@ export function pano(st, kok) {
   const grafik = zamanGrafik({ bas, bit: simdi, kayitlar: st.gecmis24 || [], hava: havaAralik(bas, simdi), hedef: true, yanma: true,
     seriler });
 
+  const modlar = `<div class="sec ikonlu modlar" id="mod">${[1, 2, 3, 0].map((m) => `<button data-m="${m}" class="${d.mod === m ? 's' : ''}" style="--r:${MOD_RENK[m]}">${ikon(MOD_IK[m], 19)}<span>${MOD[m]}</span></button>`).join('')}</div>`;
+  // kadranda zaten yazan "Bekliyor / Isıtıyor: oda, hedef" tekrarlanmaz; yalnız ek bilgi varsa satır görünür
+  const nedenYazi = `${d.erken ? d.erken : /^(Bekliyor|Isıtıyor):/.test(d.neden || '') ? '' : d.neden || ''}${varisTahmin(d)}`.replace(/^ · /, '');
   kok.innerHTML = `
     ${cevrimdisi ? `<div class="uyari kir">${ikon('uyari', 18)}<div>Kombi ünitesi <b>${sure(yas)} önce</b> görüldü. Gösterilenler o anki durum: ünitenin elektriğini ve WiFi bağlantısını kontrol et.</div></div>` : ''}
     ${d.pencere ? `<div class="uyari mav">${ikon('pencere', 18)}<div><b>${esc(d.pencere_ad || 'Bir odada')}</b> sıcaklık hızla düştü: pencere açık olabilir. Isıtma ${d.pencere} dk durduruldu.<button class="bag" id="pencereKapat">Pencereyi kapattım</button></div></div>` : ''}
@@ -151,7 +150,7 @@ export function pano(st, kok) {
     <section class="kahraman" style="--vurgu:${renk}">
       ${para}
       <div class="kadran">
-        ${kadran(d, hedefGoster, renk)}
+        ${kadran(d, hedefGoster, renk, db)}
         <div class="kd-orta">
           <div class="kd-ust">${esc(d.ref_ad || 'oda sensörü yok')}</div>
           <div class="kd-t">${d.ref == null ? '–' : derece(d.ref)}<sup>°</sup></div>
@@ -161,25 +160,18 @@ export function pano(st, kok) {
         <button class="kd-btn eksi" id="hEksi" aria-label="Hedefi düşür" ${d.mod === 0 ? 'disabled' : ''}>${ikon('eksi', 22)}</button>
         <button class="kd-btn arti" id="hArti" aria-label="Hedefi yükselt" ${d.mod === 0 ? 'disabled' : ''}>${ikon('arti', 22)}</button>
       </div>
-      <div class="durum"><span class="cip ${db.s}">${ikon(db.ik, 16)} ${db.y}${d.role ? '<i class="nabiz"></i>' : ''}</span></div>
-      <div class="neden">${esc(d.erken ? `${d.erken}` : d.neden || '')}${varisTahmin(d)}</div>
+      ${nedenYazi ? `<div class="neden">${esc(nedenYazi)}</div>` : ''}
       ${ayar ? `<div class="ayar-panel">
           <div class="ap-baslik">${derece(ayar.h)} °C ne kadar sürsün?</div>
           <div class="cipler">${SURELER.filter(([dk]) => dk || d.mod === 1).map(([dk, ad]) => `<button data-dk="${dk}" class="${ayar.dk === dk ? 's' : ''}">${ad}</button>`).join('')}</div>
           <div class="satir"><button class="btn" id="ayarVaz">Vazgeç</button><button class="btn ana" id="ayarUygula">${ikon('onay', 18)} Uygula</button></div>
         </div>` : geciciMetin(d)}
       <div class="satir"><button class="btn ${d.hizli ? 'kir' : 'ana'} tam" id="hizli">${d.hizli ? `${ikon('kapat', 18)} Hızlı ısıtmayı durdur · ${d.hizli} dk kaldı` : `${ikon('alev', 18)} Hızlı ısıt · ${a.hizli_dk || 30} dk`}</button></div>
+      ${modlar}
     </section>
 
     ${fatura}
-    <section class="k"><h2>Mod</h2>
-      <div class="sec ikonlu" id="mod">${[1, 2, 3, 0].map((m) => `<button data-m="${m}" class="${d.mod === m ? 's' : ''}" style="--r:${MOD_RENK[m]}">${ikon(MOD_IK[m], 20)}<span>${MOD[m]}</span></button>`).join('')}</div>
-      <div class="not">${MOD_NOT(a)[d.mod] || ''}</div>
-    </section>
-
-    <section class="k"><h2>Odalar <small>dokun: ayrıntı</small></h2>
-      ${odalar ? `<div class="odalar">${odalar}</div>` : '<div class="not">Henüz oda sensörü yok. Sensörler açılınca burada kendiliğinden görünür.</div>'}
-    </section>
+    ${odalar ? `<div class="odalar direkt">${odalar}</div>` : '<section class="k"><div class="not">Henüz oda sensörü yok. Sensörler açılınca burada kendiliğinden görünür.</div></section>'}
 
     <section class="k"><h2>Son 24 saat ${hava.simdi != null ? `<small>dışarı ${sayiTR(hava.simdi, 0)}°</small>` : ''}</h2>
       ${grafik}

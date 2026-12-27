@@ -46,19 +46,44 @@ vec3 gok(vec2 p){
  }
  c=mix(c,bl,mix(b*.80,1.,kap));
  if(E.y>.01){float f=T*.21,k=h1(floor(f)),e=fract(f);c+=vec3(.22,.28,.42)*step(.62,k)*(exp(-e*26.)+.6*exp(-abs(e-.09)*60.))*smoothstep(.2,.8,d)*smoothstep(-1.4,1.2,p.y)*E.y;}
- if(A.z>.01)for(int i=0;i<4;i++){float q=float(i),o=9.+q*6.;vec2 v=vec2((p.x+p.y*.13)*o+q*7.,p.y*(1.0+q*.25)+T*(3.2-q*.35));v.y+=h1(floor(v.x))*17.;
-  vec2 I=floor(v),F=fract(v);float s=h2(I),x=abs(F.x-.5),L=smoothstep(.0,.05,F.y)*smoothstep(.12+.32*s,.05,F.y);
-  c+=vec3(.45,.60,.80)*smoothstep(.085,.0,x)*L*step(mix(.88,.42,A.z),s)*(.30-.055*q)*(1.+.5*g);}
+ if(A.z>.01){float Lg=dot(c,vec3(.3,.5,.2));                         // düşen yağmur: uzakta ince ve sık, yakında uzun, hızlı ve odak dışı
+  for(int i=0;i<5;i++){float q=float(i),y=q/4.,o=mix(46.,5.,sqrt(y)),fy=mix(2.3,.68,y),V=mix(3.6,7.4,y);
+   float X=(p.x+p.y*(.085+.02*sin(T*.23+q)))*o+q*7.3,ko=floor(X),hk=h1(ko+q*31.),Y=(p.y+T*V*(.88+.24*hk))*fy+hk*23.,s=h2(vec2(ko,floor(Y))+q*11.),F=fract(Y);
+   float en=mix(.7/S+.0016,.0074,y*y)*o,x=(fract(X)-.5-.5*(s*7.-floor(s*7.)-.5)*(1.-min(.8,en*4.)))/en,uz=.35+.5*fract(s*13.);
+   float L=smoothstep(0.,.10,F)*smoothstep(uz,uz*.35,F);
+   c+=(vec3(.50,.60,.74)*(.10+1.1*Lg)+.018)*exp(-x*x)*L*step(1.-mix(.14,.46,A.z)*mix(1.,.42,y),s)*mix(.42,.34,y);}
+  c+=vec3(.42,.50,.60)*(.010+.075*Lg)*A.z*ns(vec2((p.x+p.y*.09)*38.,p.y*1.6+T*7.))*ns(vec2(p.x*2.+T*.4,p.y*1.5+T*1.2));}  // uzaktaki sağanak perdesi
  if(A.w>.01)for(int i=0;i<5;i++){float q=float(i),o=2.2+q*1.35;vec2 v=p*o;v+=vec2(sin(T*.35+q*2.+p.y*1.4)*.35+q*3.3,T*(.62+.06*q));vec2 I=floor(v),F=fract(v)-.5;
   vec2 z=(vec2(h2(I+q),h2(I+q+9.))-.5)*.62;float s=h2(I+q*5.),yu=q<1.?.13:.05,ra=.02+.05*s;
   c+=vec3(.80,.88,1.)*smoothstep(ra+yu,ra-yu*.6,length(F-z))*step(mix(.94,.72,A.w),s)*(q<1.?.10:.50-.065*q)*(1.-.6*smoothstep(.95,1.3,p.y));}
  if(E.x>.01){float s=.35+.75*f5(vec2(p.x*.8-T*.035,p.y*2.3+.4*f5(p*1.2+T*.02)));                     // sis kümeleri
   c=mix(c,mix(vec3(.060,.074,.095),vec3(.27,.30,.33),g)*(.55+.75*s),E.x*clamp(s*1.05,0.,.94));}
  return c;}
+// camdaki damlalar: arkadaki görüntüyü ters çevirip büker; üst kenarı koyu, alt kenarı parlak
+vec2 bk=vec2(0.);float mk=0.,cL=1.,pr=0.;
+void damla(vec2 d,float ra){d.y*=d.y>0.?.78:1.12;float q=length(d)/ra;if(q>1.3||ra<.002)return;float m=smoothstep(1.+.9/(S*ra),1.-.9/(S*ra),q);vec2 e=d/ra;
+ bk=mix(bk,-e*(.16+.55*q*q),m);float ke=smoothstep(.35,1.,q);
+ cL=mix(cL,1.-.72*ke*smoothstep(-.3,.9,e.y)+1.5*ke*smoothstep(.1,-.95,e.y)*(1.-.5*smoothstep(.86,1.,q)),m);
+ pr=mix(pr,smoothstep(.30,.08,length(e-vec2(-.34,.42))),m);mk=max(mk,m);}
+void cam(vec2 p){
+ for(int i=0;i<2;i++){float q=float(i),o=mix(6.2,15.,q);vec2 g=p*o+q*4.7,I=floor(g);float s=h2(I+q*3.),w=T*(.035+.05*h2(I+7.))+s*9.,z=fract(w),k=h2(I+floor(w)*1.7);   // duran boncuklar: yavaşça büyür, kaybolur
+  float ra=(.07+.21*k*k*k)*smoothstep(0.,.25,z)*smoothstep(1.,.93,z)*step(1.-mix(.16,.44,A.z),h2(I+floor(w)+2.3));
+  vec2 m=(vec2(h2(I+floor(w)+1.1),h2(I+floor(w)+5.9))-.5)*2.*max(0.,.46-ra*1.36);damla((fract(g)-.5-m)/o,ra/o);}
+ float W=.36,ko=floor(p.x/W),h=h1(ko*1.3+4.),w=T*(.05+.07*h)+h*9.,e=floor(w),z=fract(w),a=h2(vec2(ko,e));                                                               // süzülen damla ve ardında bıraktığı iz
+ if(a<mix(.35,.85,A.z)){float yd=1.75-4.6*(z+.035*sin(z*31.)+.012*sin(z*83.)),x0=(ko+.5+.30*(a*3.-floor(a*3.)-.5))*W;
+  #define YOL(y) (x0+.020*sin((y)*6.+a*40.)+.007*sin((y)*19.+a*9.))
+  float u=p.y-yd;if(u>0.&&u<1.1){float c=.052,n=floor(p.y/c),yc=(n+.5)*c,j=h2(vec2(n,ko+e*3.));damla(p-vec2(YOL(yc)+(j-.5)*.010,yc+(j-.5)*.016),(.005+.011*j*j)*smoothstep(1.1,.1,u)*step(.25,j));}
+  damla((p-vec2(YOL(yd),yd))*vec2(1.,u>0.?.72:1.),.024+.014*a);}
+}
 void main(){
  vec2 u=gl_FragCoord.xy,p=(u-O)/S;float r=length(p),px=1./S,k=max(r-D,0.),g=A.x;vec2 n=p/max(r,.001);vec3 c=vec3(0.);
  float ac=1.-.8*max(smoothstep(.45,1.,A.y),E.x);                     // güneş/ay ne kadar açıkta
- if(r>D-.012)c=gok(p)*(1.-.42*exp(-k*9.));
+ if(r>D-.012){if(A.z>.01){cam(p);bk*=smoothstep(0.,.25,A.z);cL=mix(1.,cL,smoothstep(0.,.25,A.z));}
+  c=gok(p+bk);if(mk>0.){c=c*cL*mix(1.,1.18,mk)+vec3(.55,.66,.80)*pr*(.10+.35*g);}c*=1.-.42*exp(-k*9.);
+  if(A.z>.01&&n.y>.05&&k<.13){float an=atan(n.x,n.y)*15.,I=floor(an),w=T*(2.1+h1(I))+h1(I+5.)*7.,z=fract(w),s=h2(vec2(I,floor(w)));   // kadranın metaline çarpıp sıçrayan su
+   if(s<A.z*.75*n.y){float x=(an-I-.5)/15.*D,ya=.022+.045*s,sp=0.;for(int j=0;j<3;j++){float f=float(j)-1.,hh=h1(s*50.+f);vec2 q=vec2(f*.030*z+(hh-.5)*.012*z,ya*(.55+.9*hh)*4.*z*(1.-z));sp+=smoothstep(.0052,.0015,length(vec2(x,k)-q));}
+    c+=vec3(.60,.70,.84)*(sp*.42*(1.-z)+.16*exp(-k*70.-abs(x)*60.)*(1.-z)*(1.-z))*(1.+g);}
+   c+=vec3(.40,.48,.58)*.05*A.z*n.y*exp(-k*45.)*(.6+.8*ns(vec2(an*2.,T*6.)))*(1.+g);}}
  vec3 lk=mix(vec3(.50,.62,.80),mix(vec3(.55,.70,1.),vec3(1.,.85,.62),g),ac);
  float I=mix(.42*pow(.5+.5*n.y,1.5),.85*pow(max(0.,.5+.5*dot(n,normalize(mix(AY,GN,step(.5,g))))),3.),ac);
  float al=smoothstep(D+px,D-px,r),kn=smoothstep(.1,.7,A.w);          // kn: kadranın üstünde biriken kar
