@@ -2,17 +2,16 @@
 // Ünitedeki biçim: 7 gün × 48 yarım saat (0 Eko, 1 Konfor, 2 Gece)
 import { $, $$, toast, derece, ikon, degerSec } from '../ui.js';
 import { gonder, MOD } from './pano.js';
-import { halkaZemin } from '../halka.js';
 import { disariHtml, disariBagla } from './disari.js';
 
 const GUN = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const GUN_AD = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
 const TUR = {
-  1: { ad: 'Konfor', k: 'konfor', ik: 'gunes', renk: '#ff8a3d', h: '#f4b266', ac: 'Evdeyken', sinir: [10, 28] },
-  0: { ad: 'Eko', k: 'eko', ik: 'yaprak', renk: '#4fb3ff', h: '#6fbcf5', ac: 'Tasarruf', sinir: [8, 25] },
-  2: { ad: 'Gece', k: 'gece', ik: 'ay', renk: '#9b7bff', h: '#a997f5', ac: 'Uyurken', sinir: [8, 25] },
-};                                                                    // h: halkadaki yumuşak tonu
-const SIRA = [1, 0, 2], GRUP = ['Her gün aynı', 'Hafta içi / sonu', 'Gün gün'];
+  1: { ad: 'Konfor', k: 'konfor', ik: 'gunes', renk: '#ff8a3d', h: '#ff9d3f', isik: 'rgb(255,140,44)', ac: 'Evdeyken', sinir: [10, 28] },
+  0: { ad: 'Eko', k: 'eko', ik: 'yaprak', renk: '#4fb3ff', h: '#86b3ab', isik: 'rgb(58,96,90)', ac: 'Tasarruf', sinir: [8, 25] },
+  2: { ad: 'Gece', k: 'gece', ik: 'ay', renk: '#9b7bff', h: '#9aaac4', isik: 'rgb(66,80,106)', ac: 'Uyurken', sinir: [8, 25] },
+};                                                                    // h: kadran ve akıştaki tonu (tek canlı renk Konfor), isik: kadran oluğundaki ışığı
+const SIRA = [1, 0, 2], GRUP = ['Her gün', 'Hafta içi / sonu', 'Gün gün'];
 let P = null, kirli = false, G = null, grup = null, acik = -1, dakika = 0;
 
 const bugunG = () => (new Date().getDay() + 6) % 7;
@@ -39,46 +38,41 @@ function tasi(i, yeni) {
 }
 const olayAd = (x, l) => x.t === 2 ? 'Uyku' : x.t === 0 ? 'Ev boş' : x.b < 24 && l.find((y) => y.t === 1) === x ? 'Uyanış' : 'Eve dönüş';
 
-// ---------- halka ----------
-const O = 180, aci = (s) => (s - 24) / 24 * Math.PI;                   // öğlen tepede, gece yarısı altta
+// ---------- kadran ----------
+// Metal gövde ve oluktaki ışık 3B'de hesaplanmış iki görüntü (img/kadran*.webp); ışık katmanı dilimlerin rengiyle çarpılıp üstüne eklenir
+const O = 180, R = 130.4, DUGME = new URL('../../img/kadran_dugme.webp', import.meta.url).href;
+const aci = (s) => (s - 24) / 24 * Math.PI;                           // öğlen tepede, gece yarısı altta
 const nok = (s, r) => [+(O + r * Math.sin(aci(s))).toFixed(1), +(O - r * Math.cos(aci(s))).toFixed(1)];
-function halka(a, bugunMu) {
-  const l = gecisler(), n = simdiS(), R = 104, t = (k) => a[TUR[k].k];
-  let s = `<defs><filter id="hkI" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
-    <radialGradient id="hkT" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#c3ccd8"/><stop offset="1" stop-color="#5d6877"/></radialGradient></defs>`;
-  for (let k = 0; k < 48; k++) if (k % 12) { const [x, y] = nok(k, k % 2 ? 163 : 161), [u, v] = nok(k, 167); s += `<path d="M${x} ${y}L${u} ${v}" class="hk-c"/>`; }
-  for (const k of [0, 12, 24, 36]) { const [x, y] = nok(k, 163.5); s += `<text x="${x}" y="${y + 4}" class="hk-s">${String(k / 2).padStart(2, '0')}</text>`; }
-  const boru = (d, c) => `<path d="${d}" stroke="${c}" stroke-width="9" filter="url(#hkI)" opacity=".75"/><path d="${d}" stroke="rgba(3,6,11,.75)" stroke-width="9.5"/><path d="${d}" stroke="color-mix(in srgb,${c} 62%,#000)" stroke-width="7.4"/><path d="${d}" stroke="${c}" stroke-width="5"/>`;
-  const yayc = (b, e, r) => { const [x, y] = nok(b, r), [u, v] = nok(e, r); return `M${x} ${y}A${r} ${r} 0 ${(e - b + 48) % 48 > 24 ? 1 : 0} 1 ${u} ${v}`; };
-  let ust = '';
-  const dilim = l.length ? l.map((x, i) => ({ ...x, s: bitis(l, i) })) : [{ b: 0, s: 0, t: P[G][0] }];
-  dilim.forEach((x) => {
-    const c = TUR[x.t].h, uz = (x.s - x.b + 48) % 48 || 48;
-    const d = l.length ? yayc(x.b + .2, x.s - .2, R) : `M${O} ${O - R}A${R} ${R} 0 1 1 ${O - .1} ${O - R}`;
-    s += `<g fill="none" stroke-linecap="round">${boru(d, c)}<path d="${l.length ? yayc(x.b + .3, x.s - .3, R + 1.2) : d}" stroke="#fff" stroke-opacity=".55" stroke-width="1.2"/></g>`;
-    if (uz > 3) {                                                     // sıcaklık yazısı şimdiki saate denk gelmesin
-      let o = x.b + uz / 2; const f = ((n - o + 72) % 48) - 24;
-      if (bugunMu && Math.abs(f) < 4 && uz > 12) o += f > 0 ? f - 5 : f + 5;
-      const [u, v] = nok(o, 128); ust += `<text x="${u}" y="${v + 6}" class="hk-d">${derece(t(x.t))}°</text>`;
-    }
-  });
-  s += ust;
-  if (bugunMu) { const [x, y] = nok(n, 113), [u, v] = nok(n, 150); s += `<path d="M${x} ${y}L${u} ${v}" class="hk-n"/><circle cx="${u}" cy="${v}" r="4.2" fill="#fff"/>`; }
+function isikRengi() {
+  const l = gecisler(), D = 7.5, y = .32;                             // yarım saat = 7,5°; y: iki renk arasındaki yumuşak geçiş
+  if (!l.length) return `linear-gradient(${TUR[P[G][0]].isik} 0 100%)`;
+  const b0 = l[0].b, d = l.flatMap((x, i) => { const b = x.b - b0 + (i ? y : 0), e = i === l.length - 1 ? 48 : bitis(l, i) - b0, c = TUR[x.t].isik; return [`${c} ${b * D}deg`, `${c} ${(e - y) * D}deg`]; });
+  return `conic-gradient(from ${180 + b0 * D}deg,${d.join()},${TUR[l[0].t].isik} 360deg)`;
+}
+function kadran(a, bugunMu) {
+  const l = gecisler(), n = simdiS();
+  let s = '<defs><filter id="hkG" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter></defs>';
+  for (let k = 0; k < 96; k++) { const b = k % 8 === 0, [x, y] = nok(k / 2, 113), [u, v] = nok(k / 2, b ? 107 : 110); s += `<path d="M${x} ${y}L${u} ${v}" class="hk-c${b ? ' b' : ''}"/>`; }
+  for (const k of [0, 12, 24, 36]) { if (l.some((x) => Math.abs((x.b - k + 72) % 48 - 24) < 3.2)) continue; const [x, y] = nok(k, 96); s += `<text x="${x}" y="${y + 4}" class="hk-s">${String(k / 2).padStart(2, '0')}</text>`; }
+  if (bugunMu) { const [x, y] = nok(n, 120.5), [u, v] = nok(n, 137.5); s += `<path d="M${x} ${y}L${u} ${v}" class="hk-n"/>`; }
   l.forEach((x, i) => {
-    const yakin = l.length > 2 && i % 2 && (x.b - l[i - 1].b < 4 || (bitis(l, i) - x.b + 48) % 48 < 4), [u, v] = nok(x.b, R);
-    const [c, d] = nok(x.b, yakin ? 72 : 133 + 9 * Math.abs(Math.sin(aci(x.b))));
-    s += `<g class="hk-t" data-i="${i}"><circle cx="${u}" cy="${v}" r="24" fill="transparent"/><ellipse cx="${u + 1.5}" cy="${v + 4}" rx="12" ry="11" fill="#000" opacity=".5"/><circle cx="${u}" cy="${v}" r="12" fill="url(#hkT)"/><circle cx="${u}" cy="${v}" r="8" fill="#0b1016"/><circle cx="${u}" cy="${v}" r="4.4" fill="${TUR[x.t].h}"/><g transform="translate(${c} ${d})"><rect x="-23" y="-11" width="46" height="22" rx="11"/><text y="4.8">${saat(x.b)}</text></g></g>`;
+    const yakin = l.length > 2 && i % 2 && (x.b - l[i - 1].b < 4 || (bitis(l, i) - x.b + 48) % 48 < 4);   // yan yana iki saat çakışmasın: biri dışarı yazılır
+    const [u, v] = nok(x.b, R), [c, d] = nok(x.b, yakin ? 167 : 93);
+    s += `<g class="hk-t" data-i="${i}"><circle cx="${u}" cy="${v}" r="24" fill="transparent"/><circle cx="${u + 1}" cy="${v + 3}" r="13" fill="#000" opacity=".55" filter="url(#hkG)"/><image href="${DUGME}" x="${u - 13}" y="${v - 13}" width="26" height="26"/><circle cx="${u}" cy="${v}" r="3" fill="${TUR[x.t].h}"/><text x="${c}" y="${d + 4.5}">${saat(x.b)}</text></g>`;
   });
   return s;
 }
 function halkaCiz(st, kok) {
   const a = st.durum?.a || {}, bugunMu = gruptaki().includes(bugunG()), l = gecisler(), n = simdiS();
-  $('#hkSvg', kok).innerHTML = halka(a, bugunMu);
+  $('#hk', kok).style.setProperty('--isik', isikRengi());
+  $('#hkSvg', kok).innerHTML = kadran(a, bugunMu);
   const T = TUR[bugunMu ? P[G][Math.floor(n)] : 1], sn = l.find((x) => x.b > n) || l[0];
   $('#hkOrta', kok).innerHTML = bugunMu
-    ? `<small style="color:${T.h}">Şimdi ${T.ad}</small><b>${derece(a[T.k])}°</b>${sn ? `<em>${saat(sn.b)} → ${derece(a[TUR[sn.t].k])}°</em>` : ''}`
+    ? `<small style="color:${T.h}">${T.ad}</small><b>${derece(a[T.k])}°</b>${sn ? `<em>${saat(sn.b)}’${sn.b % 2 ? 'da' : saatEki(sn.b / 2)} ${derece(a[TUR[sn.t].k])}°</em>` : ''}`
     : `<small>${grup === 1 ? (G < 5 ? 'Hafta içi' : 'Hafta sonu') : GUN_AD[G]}</small><b>${derece(P[G].filter((x) => x === 1).length * 50)}<i>sa</i></b><em>Konfor</em>`;
 }
+// 07:00'de, 09:00'da, 23:00'te
+const saatEki = (h) => h === 20 ? 'de' : ['da', 'de', 'de', 'te', 'te', 'te', 'da', 'de', 'de', 'da'][h % 10];
 
 // ---------- akış ----------
 function akisCiz(st, kok) {
@@ -141,13 +135,13 @@ export function program(st, kok) {
     <div class="p-grup" role="tablist">${GRUP.map((g, i) => `<button role="tab" data-grup="${i}" aria-selected="${i === grup}" class="${i === grup ? 's' : ''}">${g}</button>`).join('')}</div>
     ${grup === 1 ? `<div class="p-gun">${[[0, 'Hafta içi'], [5, 'Hafta sonu']].map(([g, ad]) => `<button data-gun="${g}" class="${(G < 5) === (g < 5) ? 's' : ''}">${ad}</button>`).join('')}</div>`
     : grup === 2 ? `<div class="p-gun">${GUN.map((g, i) => `<button data-gun="${i}" class="${i === G ? 's' : ''}">${g}</button>`).join('')}</div>` : ''}
-    <section class="k halka" id="hk"><svg id="hkSvg" viewBox="0 0 360 360" role="img" aria-label="24 saatlik program halkası"></svg><div class="hk-orta" id="hkOrta"></div></section>
+    <section class="k halka" id="hk"><div class="hk-isik uzak"></div><div class="hk-isik yakin"></div><div class="hk-isik"></div><svg id="hkSvg" viewBox="0 0 360 360" role="img" aria-label="24 saatlik program halkası"></svg><div class="hk-orta" id="hkOrta"></div></section>
     <section class="k akis"><h2>Günün akışı</h2><div id="pAkis"></div></section>
     <section class="k"><h2>Sıcaklık seviyeleri</h2>
       <div class="seviyeler">${SIRA.map((t) => `<button data-sev="${t}" style="--t:${TUR[t].renk}">${ikon(TUR[t].ik, 20)}<b>${derece(a[TUR[t].k])}°</b><span>${TUR[t].ad}</span><small>${TUR[t].ac}</small></button>`).join('')}</div>
     </section>
     <div class="kayit-cubugu" id="pKayit" ${kirli ? '' : 'hidden'}><span>Kaydedilmedi</span><button class="btn" id="pGeri">Vazgeç</button><button class="btn ana" id="pKaydet">Kaydet</button></div>`;
-  disariCiz(st, kok); halkaCiz(st, kok); akisCiz(st, kok); surukle(st, kok); halkaZemin($('#hk', kok), simdiS() / 2);
+  disariCiz(st, kok); halkaCiz(st, kok); akisCiz(st, kok); surukle(st, kok);
 
   $$('[data-grup]', kok).forEach((b) => b.onclick = () => {
     const g = +b.dataset.grup; if (g === grup) return;
@@ -166,7 +160,7 @@ export function program(st, kok) {
     if (st.sekme === 'program') program(st, kok);
   };
   clearInterval(dakika);
-  dakika = setInterval(() => { const e = $('#hk'); if (!e) return clearInterval(dakika); if (acik < 0 && !document.hidden) { halkaCiz(st, kok); halkaZemin(e, simdiS() / 2); } }, 60000);
+  dakika = setInterval(() => { const e = $('#hk'); if (!e) return clearInterval(dakika); if (acik < 0 && !document.hidden) halkaCiz(st, kok); }, 60000);
 }
 
 function seviyeAc(st, kok, t) {
