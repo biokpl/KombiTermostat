@@ -337,3 +337,16 @@ code{background:var(--k2);padding:2px 6px;border-radius:6px;font-size:12.5px;wor
 .cek .donen{width:20px;height:20px;margin:0;animation-play-state:paused}
 .cek.tut .donen{animation:none}.cek.doner .donen{animation-play-state:running}
 .cek .donen{opacity:.55}.cek.hazir .donen,.cek.doner .donen{opacity:1}
+/* yanma saatleri */
+.ys{padding:13px 16px 12px}
+.ys-u,.ys-d{display:flex;align-items:baseline;gap:9px}
+.ys-u span{font-size:13px;color:var(--s)}.ys-u b{font-size:17px;font-weight:600}.ys em{margin-left:auto;font-style:normal;font-weight:600;white-space:nowrap}
+.ys-u em{font-size:16px;color:#ffa45c}.ys-d em{font-size:13px;color:#c3ccd7}
+.ys-l{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 11px}
+.ys-l.cok{display:flex;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}.ys-l.cok::-webkit-scrollbar{display:none}.ys-l.cok .ys-k{flex:0 0 78px}
+.ys-k{display:flex;align-items:center;gap:7px;height:38px;padding:0 7px;border-radius:11px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);min-width:0}
+.ys-k i{align-self:flex-end;margin-bottom:6px;width:4px;flex:none;border-radius:2px;background:linear-gradient(#ffc27a,#ff8a3d 50%,#e2541b);box-shadow:0 0 9px rgba(255,122,42,.75)}
+.ys-k b{display:block;font-size:12.5px;font-weight:600;line-height:1.2}.ys-k span{display:block;font-size:11px;color:var(--s);line-height:1.25;white-space:nowrap}
+.ys-k.canli{border-color:rgba(255,138,61,.55);background:rgba(255,122,42,.13)}.ys-k.canli span{color:#ffb27a}
+.ys-b{margin:9px 0 10px;font-size:13px;color:var(--s)}
+.ys-d{font-size:12px;color:var(--s);gap:7px}.ys-d b{font-weight:600;color:#c3ccd7;white-space:nowrap}.ys-d small{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}

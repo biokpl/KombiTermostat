@@ -3,7 +3,8 @@ import { $, $$, esc, derece, sure, dakika, toast, ikon, sayiTR, pilIkon, sinyalI
 import { kombiyeGonder } from '../db.js';
 import { zamanGrafik, grafikBagla } from '../grafik.js';
 import { hava, havaAralik } from '../hava.js';
-import { hesapla, AYLAR } from '../dogalgaz.js';
+import { hesapla, AYLAR, bugun, ekle } from '../dogalgaz.js';
+import { yanmaKarti } from '../yanma.js';
 import { sahne } from '../sahne.js';
 import { disariHtml, disariBagla } from './disari.js';
 
@@ -142,10 +143,8 @@ export function pano(st, kok) {
     const gun = (dk) => m.taban + m.oran * dk / 60;
     para = `<div class="para"><div><span>Bugün gaz</span><b>~${sayiTR(tl(gun(d.bugun_dk)), 0)} ₺</b></div>${f ? `<button id="paraFatura"><span>${AYLAR[+f.son.slice(5, 7) - 1]} faturası</span><b>${f.belirsiz ? '<small>Faturanı ekle ›</small>' : `~${sayiTR(Math.round(f.tl / 10) * 10, 0)} ₺`}</b></button>` : ''}<div><span>Gaz fiyatı</span><b>${sayiTR(tl(1), 2)} ₺<small> / sm³</small></b></div></div>`;
     if (f && !f.belirsiz && f.eski) fatura = faturaKarti(f);
-    ozet = `<div class="ist">
-      <div><span>Bugün</span><b>${dakika(d.bugun_dk)}</b><em>${d.bugun_cevrim} kez · ~${sayiTR(gun(d.bugun_dk), 1)} sm³ · ~${sayiTR(tl(gun(d.bugun_dk)), 0)} ₺</em></div>
-      <div><span>Dün</span><b>${dakika(d.dun_dk)}</b><em>${d.dun_cevrim} kez · ~${sayiTR(gun(d.dun_dk), 1)} sm³ · ~${sayiTR(tl(gun(d.dun_dk)), 0)} ₺</em></div>
-    </div>`;
+    const [bg, dg] = [bugun(), ekle(bugun(), -1)], y = st.yanma || {}, gl = st.gunluk || {};
+    ozet = yanmaKarti(d, { bugun: y[bg], dun: y[dg] }, { bugun: d.yan, dun: gl[dg]?.l }, (dk) => tl(gun(dk)));
   } catch { /* fatura yoksa özet yok */ }
 
   const simdi = Date.now(), bas = simdi - 864e5;
@@ -193,11 +192,12 @@ export function pano(st, kok) {
     <section class="k"><h2>Son 24 saat ${hava.simdi != null ? `<small>dışarı ${sayiTR(hava.simdi, 0)}°</small>` : ''}</h2>
       ${grafik}
       <div class="lejant">${seriler.map((s) => `<span><i style="background:${s.renk}"></i>${esc(s.ad)}</span>`).join('')}<span><i class="kesikli"></i>hedef</span><span><i style="background:var(--mav)"></i>dışarı</span><span><i style="background:var(--kir);height:8px;width:8px;border-radius:2px"></i>kombi yandı</span></div>
-      ${ozet}
-    </section>`;
+    </section>
+    ${ozet}`;
 
   sahne($('.kahraman', kok), d.role && !d.pencere && yas <= 180);   // eski veriyle alev gösterme
   grafikBagla(kok);
+  const yl = $('.ys-l.cok', kok); if (yl) yl.scrollLeft = 1e5;          // sığmıyorsa en yeni yanma görünsün
   disariBagla(st, kok, () => pano(st, kok));
   const degistir = (f) => {
     if (d.mod === 0) return;

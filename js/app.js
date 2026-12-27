@@ -11,7 +11,7 @@ import { ayarlar, ayarlarDegisti, odaDuzenle } from './views/ayarlar.js';
 import { bugun, ekle } from './dogalgaz.js';
 import { bildirimTazele } from './bildirim.js';
 
-const SURUM = '1.10.9';
+const SURUM = '1.10.10';
 const SEKMELER = [['pano', 'Ev', 'pano', 'var(--tur)'], ['program', 'Program', 'program', 'var(--mav)'], ['rapor', 'Rapor', 'rapor', 'var(--sar)'], ['gaz', 'Doğalgaz', 'gaz', 'var(--yes)'], ['ayarlar', 'Ayarlar', 'ayarlar', 'var(--mor)']];
 const GORUNUM = { pano, program, rapor, gaz, ayarlar };
 
@@ -34,7 +34,7 @@ const akislar = [];
 // Son görülen veri telefonda saklanır: uygulama açılır açılmaz onunla çizilir, taze veri gelince yenilenir.
 const ONBELLEK = 'kombiOnbellek';
 function onbellekYaz() {
-  try { localStorage.setItem(ONBELLEK, JSON.stringify({ durum: st.durum, program: st.program, faturalar: st.faturalar, gunluk: st.gunluk, sayac: st.sayac, gecmis24: st.gecmis24 })); } catch { /* yer yoksa geç */ }
+  try { localStorage.setItem(ONBELLEK, JSON.stringify({ durum: st.durum, program: st.program, faturalar: st.faturalar, gunluk: st.gunluk, sayac: st.sayac, gecmis24: st.gecmis24, yanma: st.yanma })); } catch { /* yer yoksa geç */ }
 }
 function onbellekOku() {
   try { const o = JSON.parse(localStorage.getItem(ONBELLEK) || 'null'); if (o) Object.assign(st, o); return !!o; } catch { return false; }
@@ -118,6 +118,7 @@ async function erisimBekle() {
   const dene = setInterval(async () => { try { await oku('faturalar', '&shallow=true'); clearInterval(dene); location.reload(); } catch {} }, 15000);
 }
 
+const yalnizYanma = (g) => Object.fromEntries(Object.entries(g || {}).filter(([, v]) => v?.y).map(([k, v]) => [k, { y: v.y }]));
 async function gecmisYukle() {
   const b = bugun(), d = ekle(b, -1);
   const [g1, g2] = await Promise.all([oku(`gecmis/${d}`).catch(() => null), oku(`gecmis/${b}`).catch(() => null)]);
@@ -129,6 +130,7 @@ async function gecmisYukle() {
     }
   }
   st.gecmis24 = liste.sort((a, b2) => a.t - b2.t);
+  st.yanma = { [d]: yalnizYanma(g1), [b]: yalnizYanma(g2) };
 }
 
 async function veriYukle() {
