@@ -1,170 +1,172 @@
-// Haftalık program: gün seçilir, günün dilimleri çizelgede sürüklenerek ya da listeden düzenlenir.
+// Haftalık program: 24 saatlik gün halkası (geçiş noktaları sürüklenir) ve altında günün akışı (yerinde düzenlenir).
 // Ünitedeki biçim: 7 gün × 48 yarım saat (0 Eko, 1 Konfor, 2 Gece)
-import { $, $$, esc, toast, derece, ikon, sayfaAc, sayfaKapat, degerSec } from '../ui.js';
+import { $, $$, toast, derece, ikon, degerSec } from '../ui.js';
 import { gonder, MOD } from './pano.js';
+import { halkaZemin } from '../halka.js';
+import { disariHtml, disariBagla } from './disari.js';
 
 const GUN = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const GUN_AD = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
 const TUR = {
-  1: { ad: 'Konfor', k: 'konfor', ik: 'gunes', renk: '#ff8a3d', ac: 'Evdeyken', sinir: [10, 28] },
-  0: { ad: 'Eko', k: 'eko', ik: 'yaprak', renk: '#4fb3ff', ac: 'Tasarruf', sinir: [8, 25] },
-  2: { ad: 'Gece', k: 'gece', ik: 'ay', renk: '#9b7bff', ac: 'Uyurken', sinir: [8, 25] },
-};
-const SIRA = [1, 0, 2];
-let P = null, kirli = false, G = null;
+  1: { ad: 'Konfor', k: 'konfor', ik: 'gunes', renk: '#ff8a3d', h: '#f4b266', ac: 'Evdeyken', sinir: [10, 28] },
+  0: { ad: 'Eko', k: 'eko', ik: 'yaprak', renk: '#4fb3ff', h: '#6fbcf5', ac: 'Tasarruf', sinir: [8, 25] },
+  2: { ad: 'Gece', k: 'gece', ik: 'ay', renk: '#9b7bff', h: '#a997f5', ac: 'Uyurken', sinir: [8, 25] },
+};                                                                    // h: halkadaki yumuşak tonu
+const SIRA = [1, 0, 2], GRUP = ['Her gün aynı', 'Hafta içi / sonu', 'Gün gün'];
+let P = null, kirli = false, G = null, grup = null, acik = -1, dakika = 0;
 
 const bugunG = () => (new Date().getDay() + 6) % 7;
 const simdiS = () => { const n = new Date(); return n.getHours() * 2 + n.getMinutes() / 30; };
-const saat = (s) => `${String(Math.floor(s / 2)).padStart(2, '0')}:${s % 2 ? '30' : '00'}`;
-const sureYaz = (n) => `${Math.floor(n / 2) ? `${Math.floor(n / 2)} sa` : ''}${n % 2 ? `${n > 1 ? ' ' : ''}30 dk` : ''}`;
+const saat = (s) => `${String(Math.floor(s / 2) % 24).padStart(2, '0')}:${s % 2 ? '30' : '00'}`;
 export const programKirli = () => kirli;
 
-function bloklar(d) {
-  const l = [];
-  d.forEach((t, i) => { const son = l.at(-1); if (son && son.t === t) son.s = i + 1; else l.push({ b: i, s: i + 1, t }); });
-  return l;
+// ---------- program verisi ----------
+const ayni = (l) => l.every((g) => P[g].join() === P[l[0]].join());
+const gruptaki = () => grup === 0 ? [0, 1, 2, 3, 4, 5, 6] : grup === 1 ? (G < 5 ? [0, 1, 2, 3, 4] : [5, 6]) : [G];
+const yay = () => { const k = P[G].slice(); gruptaki().forEach((g) => { P[g] = k.slice(); }); };
+// Geçişler gün sonundan başına dolanır: "22:30 Gece" ertesi sabaha kadar sürer
+const gecisler = () => { const d = P[G], l = []; for (let i = 0; i < 48; i++) if (d[i] !== d[(i + 47) % 48]) l.push({ b: i, t: d[i] }); return l; };
+const bitis = (l, i) => l[(i + 1) % l.length].b;
+const doldur = (b, s, t) => { let i = b; do { P[G][i] = t; i = (i + 1) % 48; } while (i !== s); };
+// i. geçişi yeni saate taşır (komşu geçişleri aşmaz); taşınan geçişin yeni sırasını verir
+function tasi(i, yeni) {
+  const l = gecisler(), n = l.length; if (n < 2) return i;
+  yeni = (yeni + 48) % 48;
+  const o = l[(i + n - 1) % n], s = bitis(l, i), once = (yeni - o.b + 48) % 48, top = (s - o.b + 48) % 48 || 48;
+  if (once < 1 || once >= top || yeni === l[i].b) return i;
+  doldur(o.b, yeni, o.t); doldur(yeni, s, l[i].t); yay();
+  return gecisler().findIndex((x) => x.b === yeni);
 }
+const olayAd = (x, l) => x.t === 2 ? 'Uyku' : x.t === 0 ? 'Ev boş' : x.b < 24 && l.find((y) => y.t === 1) === x ? 'Uyanış' : 'Eve dönüş';
 
-// Bu dilimde kararı hangi oda verir (ünitedeki sırayla aynı)
-function kararOdasi(st, t) {
-  const o = (st.durum?.s || []).filter((x) => x.taze);
-  for (const r of t === 2 ? [3, 2, 1] : [1]) { const x = o.find((y) => y.rol === r); if (x) return x.ad; }
-  return o.length > 1 ? 'odaların ortalaması' : o[0]?.ad || 'oda sensörü yok';
-}
-
-// ---------- gün çizelgesi ----------
-const W = 360, H = 168, UST = 14, ALT = 22;
-function cizelge(d, a, bugunMu) {
-  const t = [a.eko ?? 1800, a.konfor ?? 2100, a.gece ?? 1900], lo = Math.min(...t), hi = Math.max(...t);
-  const x = (s) => s / 48 * W, y = (tur) => UST + (hi === lo ? 24 : (1 - (t[tur] - lo) / (hi - lo)) * 62), taban = H - ALT;
-  const bl = bloklar(d);
-  let s = `<defs>${SIRA.map((k) => `<linearGradient id="pg${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${TUR[k].renk}" stop-opacity=".5"/><stop offset="1" stop-color="${TUR[k].renk}" stop-opacity=".07"/></linearGradient>`).join('')}</defs>`;
-  for (let k = 0; k <= 48; k += 12) s += `<text x="${Math.min(W - 13, Math.max(13, x(k)))}" y="${H - 5}" class="pc-et" text-anchor="middle">${saat(k)}</text>`;
-  bl.forEach((b) => {
-    const x0 = x(b.b) + 1, w = x(b.s) - x(b.b) - 2, yy = y(b.t), c = TUR[b.t].renk;
-    s += `<path d="M${x0} ${taban}V${yy + 7}q0 -7 7 -7H${x0 + w - 7}q7 0 7 7V${taban}z" fill="url(#pg${b.t})"/><path d="M${x0 + 5} ${yy}H${x0 + w - 5}" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`;
-    if (w > 34) s += `<text x="${x0 + w / 2}" y="${yy + 23}" class="pc-t" text-anchor="middle">${derece(t[b.t])}°</text>`;
-    if (w > 52) s += `<text x="${x0 + w / 2}" y="${yy + 37}" class="pc-a" fill="${c}" text-anchor="middle">${TUR[b.t].ad}</text>`;
+// ---------- halka ----------
+const O = 180, aci = (s) => (s - 24) / 24 * Math.PI;                   // öğlen tepede, gece yarısı altta
+const nok = (s, r) => [+(O + r * Math.sin(aci(s))).toFixed(1), +(O - r * Math.cos(aci(s))).toFixed(1)];
+function halka(a, bugunMu) {
+  const l = gecisler(), n = simdiS(), R = 104, t = (k) => a[TUR[k].k];
+  let s = `<defs><filter id="hkI" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <radialGradient id="hkT" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#c3ccd8"/><stop offset="1" stop-color="#5d6877"/></radialGradient></defs>`;
+  for (let k = 0; k < 48; k++) if (k % 12) { const [x, y] = nok(k, k % 2 ? 163 : 161), [u, v] = nok(k, 167); s += `<path d="M${x} ${y}L${u} ${v}" class="hk-c"/>`; }
+  for (const k of [0, 12, 24, 36]) { const [x, y] = nok(k, 163.5); s += `<text x="${x}" y="${y + 4}" class="hk-s">${String(k / 2).padStart(2, '0')}</text>`; }
+  const boru = (d, c) => `<path d="${d}" stroke="${c}" stroke-width="9" filter="url(#hkI)" opacity=".75"/><path d="${d}" stroke="rgba(3,6,11,.75)" stroke-width="9.5"/><path d="${d}" stroke="color-mix(in srgb,${c} 62%,#000)" stroke-width="7.4"/><path d="${d}" stroke="${c}" stroke-width="5"/>`;
+  const yayc = (b, e, r) => { const [x, y] = nok(b, r), [u, v] = nok(e, r); return `M${x} ${y}A${r} ${r} 0 ${(e - b + 48) % 48 > 24 ? 1 : 0} 1 ${u} ${v}`; };
+  let ust = '';
+  const dilim = l.length ? l.map((x, i) => ({ ...x, s: bitis(l, i) })) : [{ b: 0, s: 0, t: P[G][0] }];
+  dilim.forEach((x) => {
+    const c = TUR[x.t].h, uz = (x.s - x.b + 48) % 48 || 48;
+    const d = l.length ? yayc(x.b + .2, x.s - .2, R) : `M${O} ${O - R}A${R} ${R} 0 1 1 ${O - .1} ${O - R}`;
+    s += `<g fill="none" stroke-linecap="round">${boru(d, c)}<path d="${l.length ? yayc(x.b + .3, x.s - .3, R + 1.2) : d}" stroke="#fff" stroke-opacity=".55" stroke-width="1.2"/></g>`;
+    if (uz > 3) {                                                     // sıcaklık yazısı şimdiki saate denk gelmesin
+      let o = x.b + uz / 2; const f = ((n - o + 72) % 48) - 24;
+      if (bugunMu && Math.abs(f) < 4 && uz > 12) o += f > 0 ? f - 5 : f + 5;
+      const [u, v] = nok(o, 128); ust += `<text x="${u}" y="${v + 6}" class="hk-d">${derece(t(x.t))}°</text>`;
+    }
   });
-  if (bugunMu) { const n = x(simdiS()); s += `<line x1="${n}" x2="${n}" y1="6" y2="${taban}" class="pc-simdi"/><circle cx="${n}" cy="6" r="3.2" fill="#fff"/>`; }
-  bl.slice(1).forEach((b) => { const n = x(b.b); s += `<line x1="${n}" x2="${n}" y1="${UST + 30}" y2="${taban}" class="pc-sinir"/><rect x="${n - 5}" y="${taban - 34}" width="10" height="22" rx="5" class="pc-tut"/><path d="M${n - 1.5} ${taban - 27}v8M${n + 1.5} ${taban - 27}v8" class="pc-tut-c"/>`; });
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Günün sıcaklık çizelgesi">${s}</svg>`;
+  s += ust;
+  if (bugunMu) { const [x, y] = nok(n, 113), [u, v] = nok(n, 150); s += `<path d="M${x} ${y}L${u} ${v}" class="hk-n"/><circle cx="${u}" cy="${v}" r="4.2" fill="#fff"/>`; }
+  l.forEach((x, i) => {
+    const yakin = l.length > 2 && i % 2 && (x.b - l[i - 1].b < 4 || (bitis(l, i) - x.b + 48) % 48 < 4), [u, v] = nok(x.b, R);
+    const [c, d] = nok(x.b, yakin ? 72 : 133 + 9 * Math.abs(Math.sin(aci(x.b))));
+    s += `<g class="hk-t" data-i="${i}"><circle cx="${u}" cy="${v}" r="24" fill="transparent"/><ellipse cx="${u + 1.5}" cy="${v + 4}" rx="12" ry="11" fill="#000" opacity=".5"/><circle cx="${u}" cy="${v}" r="12" fill="url(#hkT)"/><circle cx="${u}" cy="${v}" r="8" fill="#0b1016"/><circle cx="${u}" cy="${v}" r="4.4" fill="${TUR[x.t].h}"/><g transform="translate(${c} ${d})"><rect x="-23" y="-11" width="46" height="22" rx="11"/><text y="4.8">${saat(x.b)}</text></g></g>`;
+  });
+  return s;
+}
+function halkaCiz(st, kok) {
+  const a = st.durum?.a || {}, bugunMu = gruptaki().includes(bugunG()), l = gecisler(), n = simdiS();
+  $('#hkSvg', kok).innerHTML = halka(a, bugunMu);
+  const T = TUR[bugunMu ? P[G][Math.floor(n)] : 1], sn = l.find((x) => x.b > n) || l[0];
+  $('#hkOrta', kok).innerHTML = bugunMu
+    ? `<small style="color:${T.h}">Şimdi ${T.ad}</small><b>${derece(a[T.k])}°</b>${sn ? `<em>${saat(sn.b)} → ${derece(a[TUR[sn.t].k])}°</em>` : ''}`
+    : `<small>${grup === 1 ? (G < 5 ? 'Hafta içi' : 'Hafta sonu') : GUN_AD[G]}</small><b>${derece(P[G].filter((x) => x === 1).length * 50)}<i>sa</i></b><em>Konfor</em>`;
 }
 
-const serit = (d) => bloklar(d).map((b) => `<i style="flex:${b.s - b.b};--t:${TUR[b.t].renk}"></i>`).join('');
+// ---------- akış ----------
+function akisCiz(st, kok) {
+  const a = st.durum?.a || {}, l = gecisler(), el = $('#pAkis', kok), degis = () => { kirli = true; $('#pKayit', kok).hidden = false; halkaCiz(st, kok); akisCiz(st, kok); };
+  el.innerHTML = (l.length ? l : [{ b: 0, t: P[G][0], tek: 1 }]).map((x, i) => {
+    const T = TUR[x.t];
+    return `<div class="ak ${i === acik ? 'acik' : ''}" style="--t:${T.h}"><button data-i="${i}" aria-expanded="${i === acik}"><i></i><span>${saat(x.b)}</span><div><b>${x.tek ? 'Bütün gün' : olayAd(x, l)}</b><small>${T.ad}${x.tek ? '' : ` · ${saat(bitis(l, i))} saatine kadar`}</small></div><strong>${derece(a[T.k])}°</strong></button>
+      ${i === acik ? `<div class="ak-d">${x.tek ? '' : `<div><p><button data-k="-1" aria-label="Yarım saat erken">${ikon('eksi', 20)}</button><b>${saat(x.b)}</b><button data-k="1" aria-label="Yarım saat geç">${ikon('arti', 20)}</button></p><button class="ak-sil" aria-label="Kaldır">${ikon('sil', 19)} Kaldır</button></div>`}<div>${SIRA.map((t) => `<button data-t="${t}" class="${t === x.t ? 's' : ''}" style="--t:${TUR[t].h}">${ikon(TUR[t].ik, 17)} ${TUR[t].ad}</button>`).join('')}</div></div>` : ''}</div>`;
+  }).join('') + `<button class="ak-ekle" id="pEkle">${ikon('arti', 17)} Evin boş olduğu saatleri ekle</button>`;
+  $$('.ak>button', el).forEach((b) => b.onclick = () => { acik = acik === +b.dataset.i ? -1 : +b.dataset.i; akisCiz(st, kok); });
+  $$('[data-k]', el).forEach((b) => b.onclick = () => { const o = gecisler()[acik].b; acik = tasi(acik, o + +b.dataset.k); if (gecisler()[acik].b === o) return toast('Komşu dilime dayandı'); degis(); });
+  $$('.ak-d [data-t]', el).forEach((b) => b.onclick = () => {
+    const x = l[acik], t = +b.dataset.t; if (t === (x ? x.t : P[G][0])) return;
+    if (x) doldur(x.b, bitis(l, acik), t); else P[G].fill(t);
+    yay(); acik = x ? gecisler().findIndex((y) => y.b === x.b) : 0; degis();
+  });
+  const sl = $('.ak-sil', el); if (sl) sl.onclick = () => { doldur(l[acik].b, bitis(l, acik), l[(acik + l.length - 1) % l.length].t); yay(); acik = -1; degis(); };   // yerini önceki dilim doldurur
+  $('#pEkle', el).onclick = () => {
+    // en uzun Konfor dilimine: sığıyorsa 09:00–17:00, sığmıyorsa ortasına
+    const k = (l.length ? l.map((x, i) => ({ ...x, u: (bitis(l, i) - x.b + 48) % 48 })) : [{ b: 0, t: P[G][0], u: 48 }]).filter((x) => x.t === 1).sort((x, y) => y.u - x.u)[0];
+    if (!k || k.u < 6) return toast('Önce uzun bir Konfor dilimi gerekli');
+    const icinde = (s) => (s - k.b + 48) % 48 > 0 && (s - k.b + 48) % 48 < k.u;
+    const [b, s] = icinde(18) && icinde(34) && (34 - k.b + 48) % 48 > (18 - k.b + 48) % 48 ? [18, 34] : [(k.b + Math.floor(k.u / 3)) % 48, (k.b + Math.floor(k.u * 2 / 3)) % 48];
+    doldur(b, s, 0); yay(); acik = gecisler().findIndex((x) => x.b === b); degis();
+  };
+}
+
+function surukle(st, kok) {
+  const el = $('#hkSvg', kok); let tut = null;
+  const slot = (e) => { const r = el.getBoundingClientRect(); return (Math.round(24 + Math.atan2(e.clientX - r.left - r.width / 2, r.height / 2 - (e.clientY - r.top)) / Math.PI * 24) + 48) % 48; };
+  el.onpointerdown = (e) => { const t = e.target.closest('.hk-t'); if (!t) return; tut = +t.dataset.i; acik = -1; el.setPointerCapture(e.pointerId); };
+  el.onpointermove = (e) => {
+    if (tut == null) return;
+    const y = slot(e); if (gecisler()[tut].b === y) return;
+    const once = P[G].join(); tut = tasi(tut, y); if (P[G].join() === once) return;
+    kirli = true; $('#pKayit', kok).hidden = false; halkaCiz(st, kok); akisCiz(st, kok);
+  };
+  el.onpointerup = el.onpointercancel = () => { tut = null; };
+}
+
+// ---------- sayfa ----------
+function disariCiz(st, kok) { const e = $('#pDisari', kok); if (!e) return; e.innerHTML = disariHtml(st.durum); disariBagla(st, e, () => disariCiz(st, kok)); }
+let sonDisari = '';
+// Yeni durum gelince yalnız "Evden çıkıyoruz" kartını tazele (düzenlenen program bozulmasın)
+export function programDurum(st, kok) {
+  const d = st.durum, i = [d?.disari, d?.donus, d?.donus_isin, d?.mod].join();
+  if (i !== sonDisari) { sonDisari = i; disariCiz(st, kok); }
+}
 
 export function program(st, kok) {
   if (!st.program?.p) { kok.innerHTML = '<div class="yukleniyor"><div class="donen"></div>Program bekleniyor…</div>'; return; }
   if (!kirli) P = st.program.p.map((x) => [...x].map(Number));
   G ??= bugunG();
-  const a = st.durum?.a || {}, mod = st.durum?.mod;
+  if (grup == null) grup = ayni([0, 1, 2, 3, 4, 5, 6]) ? 0 : ayni([0, 1, 2, 3, 4]) && ayni([5, 6]) ? 1 : 2;
+  const a = st.durum?.a || {}, d = st.durum, mod = d?.mod;
+  sonDisari = [d?.disari, d?.donus, d?.donus_isin, mod].join();
   kok.innerHTML = `
     ${mod != null && mod !== 1 ? `<div class="uyari">${ikon('bilgi', 18)}<div>Şu an <b>${MOD[mod]}</b> modu seçili. Program yalnız <b>Otomatik</b> modda uygulanır.</div></div>` : ''}
-    <div class="gunler" role="tablist">${GUN.map((g, i) => `<button role="tab" data-gun="${i}" aria-selected="${i === G}" class="${i === G ? 's' : ''}"><span>${g}</span><em>${serit(P[i])}</em></button>`).join('')}</div>
-    <section class="k prog"><div class="prog-bas"><div><h2>${GUN_AD[G]}</h2><p id="pOzet"></p></div><button class="btn kucuk" id="pKopya">${ikon('kopya', 17)} Kopyala</button></div>
-      <div id="pCiz" class="p-cizelge"></div>
-      <div id="pListe" class="dilimler"></div>
-      <button class="btn tam bos-btn" id="pEkle">${ikon('arti', 18)} Dilim ekle</button>
-    </section>
+    <div id="pDisari"></div>
+    <div class="p-grup" role="tablist">${GRUP.map((g, i) => `<button role="tab" data-grup="${i}" aria-selected="${i === grup}" class="${i === grup ? 's' : ''}">${g}</button>`).join('')}</div>
+    ${grup === 1 ? `<div class="p-gun">${[[0, 'Hafta içi'], [5, 'Hafta sonu']].map(([g, ad]) => `<button data-gun="${g}" class="${(G < 5) === (g < 5) ? 's' : ''}">${ad}</button>`).join('')}</div>`
+    : grup === 2 ? `<div class="p-gun">${GUN.map((g, i) => `<button data-gun="${i}" class="${i === G ? 's' : ''}">${g}</button>`).join('')}</div>` : ''}
+    <section class="k halka" id="hk"><svg id="hkSvg" viewBox="0 0 360 360" role="img" aria-label="24 saatlik program halkası"></svg><div class="hk-orta" id="hkOrta"></div></section>
+    <section class="k akis"><h2>Günün akışı</h2><div id="pAkis"></div></section>
     <section class="k"><h2>Sıcaklık seviyeleri</h2>
       <div class="seviyeler">${SIRA.map((t) => `<button data-sev="${t}" style="--t:${TUR[t].renk}">${ikon(TUR[t].ik, 20)}<b>${derece(a[TUR[t].k])}°</b><span>${TUR[t].ad}</span><small>${TUR[t].ac}</small></button>`).join('')}</div>
     </section>
     <div class="kayit-cubugu" id="pKayit" ${kirli ? '' : 'hidden'}><span>Kaydedilmedi</span><button class="btn" id="pGeri">Vazgeç</button><button class="btn ana" id="pKaydet">Kaydet</button></div>`;
-  gunCiz(st, kok);
+  disariCiz(st, kok); halkaCiz(st, kok); akisCiz(st, kok); surukle(st, kok); halkaZemin($('#hk', kok), simdiS() / 2);
 
-  $$('.gunler button', kok).forEach((b) => b.onclick = () => { G = +b.dataset.gun; program(st, kok); });
-  $('#pEkle', kok).onclick = () => dilimAc(st, kok, null);
-  $('#pKopya', kok).onclick = () => kopyaAc(st, kok);
+  $$('[data-grup]', kok).forEach((b) => b.onclick = () => {
+    const g = +b.dataset.grup; if (g === grup) return;
+    const once = P.map((x) => x.join('')).join(); grup = g; acik = -1;
+    if (g === 0) yay(); else if (g === 1) { const o = G; for (G of [o < 5 ? o : 0, o < 5 ? 5 : o]) yay(); G = o; }
+    if (P.map((x) => x.join('')).join() !== once) { kirli = true; toast(g ? 'Hafta içi ve hafta sonu günleri birleştirildi' : `${GUN_AD[G]} programı bütün günlere uygulandı`); }
+    program(st, kok);
+  });
+  $$('[data-gun]', kok).forEach((b) => b.onclick = () => { const g = +b.dataset.gun, bg = bugunG(); G = grup === 1 && (bg < 5) === (g < 5) ? bg : g; acik = -1; program(st, kok); });
   $$('[data-sev]', kok).forEach((b) => b.onclick = () => seviyeAc(st, kok, +b.dataset.sev));
-  $('#pGeri', kok).onclick = () => { kirli = false; program(st, kok); };
+  $('#pGeri', kok).onclick = () => { kirli = false; grup = null; acik = -1; program(st, kok); };
   $('#pKaydet', kok).onclick = async (e) => {
     e.currentTarget.disabled = true;
-    const v = {}, yeni = P.map((d) => d.join('')); yeni.forEach((d, g) => { v[`g${g}`] = d; });
-    if (await gonder(st, 'program', v, 'Program kaydedildi')) { st.program = { ...st.program, p: yeni }; kirli = false; }
+    const v = {}, yeni = P.map((x) => x.join('')); yeni.forEach((x, g) => { v[`g${g}`] = x; });
+    if (await gonder(st, 'program', v, 'Program kaydedildi')) { st.program = { ...st.program, p: yeni }; kirli = false; acik = -1; }
     if (st.sekme === 'program') program(st, kok);
   };
-  surukle(st, kok);
-}
-
-function degisti(st, kok) { kirli = true; program(st, kok); }
-
-function gunCiz(st, kok) {
-  const d = P[G], a = st.durum?.a || {}, bugunMu = G === bugunG(), s = simdiS(), bl = bloklar(d);
-  $('#pCiz', kok).innerHTML = cizelge(d, a, bugunMu);
-  $('#pOzet', kok).textContent = `${bugunMu ? 'Bugün · ' : ''}${bl.length} dilim`;
-  $('#pListe', kok).innerHTML = bl.map((b, i) => {
-    const t = TUR[b.t], simdi = bugunMu && s >= b.b && s < b.s;
-    return `<button class="dilim ${simdi ? 'simdi' : ''}" data-b="${i}" style="--t:${t.renk}"><span class="dilim-ik">${ikon(t.ik, 20)}</span>
-      <span class="dilim-y"><b>${saat(b.b)} – ${saat(b.s)}${simdi ? '<em>şimdi</em>' : ''}</b><small>${t.ad} · ${esc(kararOdasi(st, b.t))}</small></span>
-      <strong>${derece(a[t.k])}°</strong>${ikon('sag', 18)}</button>`;
-  }).join('');
-  $$('.dilim', kok).forEach((b) => b.onclick = () => dilimAc(st, kok, bl[+b.dataset.b]));
-}
-
-// Dilim sınırını çizelgede sürükleme (yarım saat adımla); bloğa dokunmak düzenlemeyi açar
-function surukle(st, kok) {
-  const el = $('#pCiz', kok);
-  const slot = (e) => { const r = el.getBoundingClientRect(); return (e.clientX - r.left) / r.width * 48; };
-  let tut = null;
-  el.onpointerdown = (e) => {
-    const s = slot(e), gen = 20 / el.clientWidth * 48;
-    let en = null; bloklar(P[G]).slice(1).forEach((b) => { const u = Math.abs(b.b - s); if (u < gen && (!en || u < en.u)) en = { u, b: b.b }; });
-    tut = en && { b: en.b, tasindi: false };
-    if (tut) { el.setPointerCapture(e.pointerId); el.classList.add('tutuyor'); }
-  };
-  el.onpointermove = (e) => {
-    if (!tut) return;
-    const bl = bloklar(P[G]), i = bl.findIndex((b) => b.b === tut.b); if (i < 1) return;
-    const yeni = Math.max(bl[i - 1].b + 1, Math.min(bl[i].s - 1, Math.round(slot(e))));
-    if (yeni === tut.b) return;
-    if (yeni < tut.b) P[G].fill(bl[i].t, yeni, tut.b); else P[G].fill(bl[i - 1].t, tut.b, yeni);
-    tut.b = yeni; tut.tasindi = true; kirli = true; $('#pKayit', kok).hidden = false;
-    gunCiz(st, kok); $('#pOzet', kok).textContent = `Geçiş saati ${saat(yeni)}`;
-  };
-  const birak = () => { if (!tut) return; const t = tut.tasindi; tut = null; el.classList.remove('tutuyor'); if (t) program(st, kok); };
-  el.onpointerup = birak; el.onpointercancel = birak;
-  el.onclick = (e) => { const s = slot(e); if (bloklar(P[G]).slice(1).some((b) => Math.abs(b.b - s) < 20 / el.clientWidth * 48)) return; const b = bloklar(P[G]).find((x) => s >= x.b && s < x.s); if (b) dilimAc(st, kok, b); };
-}
-
-// ---------- alt sayfalar ----------
-function dilimAc(st, kok, blok) {
-  const gun = G, yeni = !blok, a = st.durum?.a || {}; let t = blok ? blok.t : 0;
-  const b0 = blok ? blok.b : 24, s0 = blok ? blok.s : 28;
-  const sec = (id, lo, hi, v, kilit) => `<select id="${id}" ${kilit ? 'disabled' : ''}>${Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map((s) => `<option value="${s}" ${s === v ? 'selected' : ''}>${saat(s)}</option>`).join('')}</select>`;
-  sayfaAc(`<h3>${yeni ? 'Yeni dilim' : 'Dilimi düzenle'}</h3><div class="not" style="margin-top:0">${GUN_AD[gun]}</div>
-    <div class="sec ikonlu" id="dTur" style="margin:16px 0">${SIRA.map((k) => `<button data-t="${k}" class="${k === t ? 's' : ''}" style="--r:${TUR[k].renk}">${ikon(TUR[k].ik, 21)}<span>${TUR[k].ad} ${derece(a[TUR[k].k])}°</span></button>`).join('')}</div>
-    <div class="ikili"><label>Başlangıç${sec('dB', 0, 47, b0, blok?.b === 0)}</label><label>Bitiş${sec('dS', 1, 48, s0, blok?.s === 48)}</label></div>
-    <div class="not" id="dNot"></div>
-    <div class="satir">${!yeni && !(blok.b === 0 && blok.s === 48) ? `<button class="btn kir" id="dSil">${ikon('sil', 18)} Kaldır</button>` : ''}<button class="btn ana" id="dTamam">Tamam</button></div>`, (k) => {
-    const b = () => +$('#dB', k).value, s = () => +$('#dS', k).value;
-    const denet = () => { const iyi = s() > b(); $('#dTamam', k).disabled = !iyi; $('#dNot', k).textContent = iyi ? `${sureYaz(s() - b())} · kararı ${kararOdasi(st, t)} verir` : 'Bitiş, başlangıçtan sonra olmalı.'; };
-    $$('#dTur button', k).forEach((x) => x.onclick = () => { t = +x.dataset.t; $$('#dTur button', k).forEach((y) => y.classList.toggle('s', y === x)); denet(); });
-    $('#dB', k).onchange = denet; $('#dS', k).onchange = denet; denet();
-    const komsu = () => blok.b > 0 ? P[gun][blok.b - 1] : P[gun][blok.s];
-    $('#dTamam', k).onclick = () => {
-      const d = P[gun];
-      if (blok) {                                                     // boşalan yeri komşu dilim doldurur
-        if (b() > blok.b) d.fill(d[blok.b - 1], blok.b, Math.min(b(), blok.s));
-        if (s() < blok.s) d.fill(d[blok.s], Math.max(s(), blok.b), blok.s);
-      }
-      d.fill(t, b(), s()); sayfaKapat(); degisti(st, kok);
-    };
-    const sl = $('#dSil', k); if (sl) sl.onclick = () => { P[gun].fill(komsu(), blok.b, blok.s); sayfaKapat(); degisti(st, kok); };
-  });
-}
-
-function kopyaAc(st, kok) {
-  const kay = G, sec = new Set();
-  sayfaAc(`<h3>${GUN_AD[kay]} programını kopyala</h3><div class="not" style="margin-top:0">Seçtiğin günlerin programı bununla değişir.</div>
-    <div class="cipler" style="margin:16px 0 10px"><button data-h="0,1,2,3,4">Hafta içi</button><button data-h="5,6">Hafta sonu</button><button data-h="0,1,2,3,4,5,6">Her gün</button></div>
-    <div class="gun-sec">${GUN.map((g, i) => `<button data-g="${i}" ${i === kay ? 'disabled' : ''}>${g}</button>`).join('')}</div>
-    <div class="satir"><button class="btn" id="kVaz">Vazgeç</button><button class="btn ana" id="kTamam" disabled>Kopyala</button></div>`, (k) => {
-    const ciz = () => { $$('.gun-sec button', k).forEach((b) => b.classList.toggle('s', sec.has(+b.dataset.g))); $('#kTamam', k).disabled = !sec.size; };
-    $$('[data-h]', k).forEach((b) => b.onclick = () => { sec.clear(); b.dataset.h.split(',').map(Number).filter((g) => g !== kay).forEach((g) => sec.add(g)); ciz(); });
-    $$('.gun-sec button', k).forEach((b) => b.onclick = () => { const g = +b.dataset.g; if (!sec.delete(g)) sec.add(g); ciz(); });
-    $('#kVaz', k).onclick = sayfaKapat;
-    $('#kTamam', k).onclick = () => { sec.forEach((g) => { P[g] = P[kay].slice(); }); sayfaKapat(); degisti(st, kok); toast(`${sec.size} güne kopyalandı`); };
-  });
+  clearInterval(dakika);
+  dakika = setInterval(() => { const e = $('#hk'); if (!e) return clearInterval(dakika); if (acik < 0 && !document.hidden) { halkaCiz(st, kok); halkaZemin(e, simdiS() / 2); } }, 60000);
 }
 
 function seviyeAc(st, kok, t) {

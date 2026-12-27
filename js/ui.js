@@ -99,6 +99,7 @@ const IK = {
   pencere: `<rect ${C} x="4.5" y="3.5" width="15" height="17" rx="1.5"/><path ${C} d="M12 3.5v17M4.5 12h15"/>`,
   saat: `<circle ${C} cx="12" cy="12" r="8.5"/><path ${C} d="M12 7.5V12l3 2"/>`,
   pil: `<rect ${C} x="3" y="7.5" width="16" height="9" rx="2.5"/><path ${C} d="M21 10.5v3"/>`,
+  kapi: `<path ${C} d="M4 20.5h16M6.5 20.5V5l8-1.5v17M14.5 5.5h3v15M11.5 11.5v1.5"/>`,
   arti: `<path ${C} stroke-width="2.2" d="M12 6v12M6 12h12"/>`,
   eksi: `<path ${C} stroke-width="2.2" d="M6 12h12"/>`,
   kapat: `<path ${C} d="M7 7l10 10M17 7 7 17"/>`,

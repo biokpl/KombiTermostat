@@ -5,6 +5,7 @@ import { zamanGrafik, grafikBagla } from '../grafik.js';
 import { hava, havaAralik } from '../hava.js';
 import { hesapla, AYLAR } from '../dogalgaz.js';
 import { sahne } from '../sahne.js';
+import { disariHtml, disariBagla } from './disari.js';
 
 export const MOD = ['Kapalı', 'Otomatik', 'Sabit', 'Tatil'];
 export const MOD_IK = ['guc', 'takvim', 'termometre', 'bavul'];
@@ -127,6 +128,7 @@ export function pano(st, kok) {
     ${cevrimdisi ? `<div class="uyari kir">${ikon('uyari', 18)}<div>Kombi ünitesi <b>${sure(yas)} önce</b> görüldü. Gösterilenler o anki durum: ünitenin elektriğini ve WiFi bağlantısını kontrol et.</div></div>` : ''}
     ${d.pencere ? `<div class="uyari mav">${ikon('pencere', 18)}<div><b>${esc(d.pencere_ad || 'Bir odada')}</b> sıcaklık hızla düştü: pencere açık olabilir. Isıtma ${d.pencere} dk durduruldu.<button class="bag" id="pencereKapat">Pencereyi kapattım</button></div></div>` : ''}
     ${st.bekleyenIstek ? `<div class="uyari gri"><div class="donen kucuk"></div><div>İstek gönderildi, kombi ünitesi birkaç saniye içinde uygulayacak…</div></div>` : ''}
+    ${disariHtml(d, true)}
     <section class="kahraman" style="--vurgu:${renk}">
       ${para}
       <div class="kadran">
@@ -167,6 +169,7 @@ export function pano(st, kok) {
 
   sahne($('.kahraman', kok), d.role && !d.pencere && yas <= 180);   // eski veriyle alev gösterme
   grafikBagla(kok);
+  disariBagla(st, kok, () => pano(st, kok));
   const degistir = (f) => {
     if (d.mod === 0) return;
     const h0 = ayar ? ayar.h : d.hedef ?? 2000;

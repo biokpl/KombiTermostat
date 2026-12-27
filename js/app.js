@@ -3,7 +3,7 @@ import { authBaslat, oturum, girisYap, googleDugmesi } from './auth.js';
 import { oku, yaz, dinle, YetkiYok } from './db.js';
 import { $, $$, esc, toast, ikon, sure, sayiTR } from './ui.js';
 import { pano, yasHesap } from './views/pano.js';
-import { program, programKirli } from './views/program.js';
+import { program, programKirli, programDurum } from './views/program.js';
 import { gaz } from './views/gaz.js';
 import { rapor } from './views/rapor.js';
 import { hava, havaYukle, havaAd } from './hava.js';
@@ -11,7 +11,7 @@ import { ayarlar, ayarlarDegisti, odaDuzenle } from './views/ayarlar.js';
 import { bugun, ekle } from './dogalgaz.js';
 import { bildirimTazele } from './bildirim.js';
 
-const SURUM = '1.6.0';
+const SURUM = '1.7.0';
 const SEKMELER = [['pano', 'Ev', 'pano', 'var(--tur)'], ['program', 'Program', 'program', 'var(--mav)'], ['rapor', 'Rapor', 'rapor', 'var(--sar)'], ['gaz', 'Doğalgaz', 'gaz', 'var(--yes)'], ['ayarlar', 'Ayarlar', 'ayarlar', 'var(--mor)']];
 const GORUNUM = { pano, program, rapor, gaz, ayarlar };
 
@@ -44,7 +44,7 @@ let ilkCizim = true;                                              // açılışt
 function ciz(neden) {
   const v = $('#view');
   // kullanıcı form doldururken / program boyarken arkadan gelen veri ekranı bozmasın
-  if (neden && st.sekme === 'program' && (neden !== 'program' || programKirli())) { ust(); return; }
+  if (neden && st.sekme === 'program' && (neden !== 'program' || programKirli())) { programDurum(st, v); ust(); return; }
   if (neden && st.sekme === 'rapor' && neden !== 'veri') { ust(); return; }                  // rapor kendi verisini çeker; yalnız tam yenilemede baştan
   if (neden && st.sekme === 'ayarlar' && !ayarlarDegisti(st)) { ust(); return; }             // değişen değer yoksa dokunma
   if (neden && $('#perde')) { ust(); return; }                                               // açık alt sayfa varken alttakini yeniden çizme
