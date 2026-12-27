@@ -26,7 +26,7 @@ export function yasHesap(d) {
 // ---------- kadran ----------
 const LO = 12, HI = 30;
 const aci = (v) => 135 + Math.max(0, Math.min(1, (v / 100 - LO) / (HI - LO))) * 270;
-function kadran(d, hedefGoster, renk, db) {
+function kadran(d, hedefGoster, renk) {
   const R = 118, C = 150, nok = (a, r) => { const x = a * Math.PI / 180; return [C + r * Math.cos(x), C + r * Math.sin(x)]; };
   const ref = d.ref, aRef = ref == null ? null : aci(ref), aHed = hedefGoster == null ? null : aci(hedefGoster);
   let cizgiler = '';
@@ -52,16 +52,14 @@ function kadran(d, hedefGoster, renk, db) {
     ${[LO, 18, 24, HI].map(etiket).join('')}
     ${aRef != null ? `<line x1="${rx1.toFixed(1)}" y1="${ry1.toFixed(1)}" x2="${rx2.toFixed(1)}" y2="${ry2.toFixed(1)}" class="kd-ref"/>` : ''}
     ${aHed != null ? `<circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="11" fill="${renk}" opacity=".55" filter="url(#kdIsik)"/><circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="8" class="kd-dugme" style="stroke:${renk}"/>` : ''}
-    <path id="kdYol" d="M${nok(150, 115).map((x) => x.toFixed(1))}A115 115 0 0 0 ${nok(30, 115).map((x) => x.toFixed(1))}" fill="none"/>
-    <text class="kd-durum ${db.s}"><textPath href="#kdYol" startOffset="50%">${db.y}</textPath></text>
   </svg>`;
 }
 
 function durumBilgi(d) {
-  if (d.pencere) return { s: 'mav', ik: 'pencere', y: `Açık pencere · ${d.pencere} dk`, renk: '#5aa9ff' };
+  if (d.pencere) return { s: 'mav', ik: 'pencere', y: 'Pencere açık', renk: '#5aa9ff' };
   if (d.role) return { s: 'on', ik: 'alev', y: d.erken ? 'Erken ısıtma' : d.hizli ? 'Hızlı ısıtma' : 'Isıtıyor', renk: '#ff8a3d' };
   if (d.mod === 0) return { s: 'ka', ik: 'guc', y: 'Kapalı', renk: '#b07cff' };
-  if (d.ref == null) return { s: 'uy', ik: 'uyari', y: 'Sensör verisi yok', renk: '#f2c94c' };
+  if (d.ref == null) return { s: 'uy', ik: 'uyari', y: 'Veri yok', renk: '#f2c94c' };
   return { s: 'off', ik: 'onay', y: d.ref >= d.hedef ? 'Hedefte' : 'Bekliyor', renk: '#3ecf8e' };
 }
 
@@ -150,7 +148,8 @@ export function pano(st, kok) {
     <section class="kahraman" style="--vurgu:${renk}">
       ${para}
       <div class="kadran">
-        ${kadran(d, hedefGoster, renk, db)}
+        ${kadran(d, hedefGoster, renk)}
+        <div class="durum"><span class="cip ${db.s}">${ikon(db.ik, 15)} ${db.y}${d.role ? '<i class="nabiz"></i>' : ''}</span></div>
         <div class="kd-orta">
           <div class="kd-ust">${esc(d.ref_ad || 'oda sensörü yok')}</div>
           <div class="kd-t">${d.ref == null ? '–' : derece(d.ref)}<sup>°</sup></div>
