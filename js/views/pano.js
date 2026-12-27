@@ -110,11 +110,11 @@ let faturaAcik = false;
 function faturaKarti(f) {
   const e = f.eski, buyuk = Math.max(e.tl, f.tl), w = (x) => `${Math.max(2, x / buyuk * 100).toFixed(1)}%`, tl = (x) => `~${sayiTR(yuv(x), 0)} ₺`;
   return `<section class="k fk ${faturaAcik ? 'acik' : ''}" id="fk">
-    <button class="fk-t" id="fkAc" aria-expanded="${faturaAcik}" aria-controls="fkIc">${ikon('yaprak', 22)}<span class="fk-y"><b>Bu dönem ${tl(e.tasarruf)} tasarruf</b><small>Termostat olmadan ${tl(e.tl)}</small></span><strong>%${sayiTR(e.yuzde, 0)}</strong><svg class="fk-ok" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.500l6 6 6-6"/></svg></button>
+    <button class="fk-t" id="fkAc" aria-expanded="${faturaAcik}" aria-controls="fkIc">${ikon('yaprak', 22)}<span class="fk-y"><b>Bu dönem ${tl(e.tasarruf)} tasarruf</b><small>Termostat olmadan ${tl(e.tl)} gelirdi</small></span><strong>%${sayiTR(e.yuzde, 0)}</strong><svg class="fk-ok" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.500l6 6 6-6"/></svg></button>
     <div class="fk-ic" id="fkIc"><div>
       <h2>${AYLAR[+f.son.slice(5, 7) - 1]} faturası <small>${gunAy(f.ilk)} – ${gunAy(f.son)}</small></h2>
       <div class="fk-ust"><div><b>${tl(f.birikmisTl)}</b><span>Şimdiye kadar · ${f.gecen}. gün</span></div><div><b>${tl(f.tl)}</b><span>Fatura tahmini</span></div></div>
-      <div class="fk-c"><span>Bu sistemle</span><i><u style="width:${w(f.tl)}"></u><s style="width:${w(f.birikmisTl)}"></s></i><em>${tl(f.tl)}</em></div>
+      <div class="fk-c"><span>Termostat ile</span><i><u style="width:${w(f.tl)}"></u><s style="width:${w(f.birikmisTl)}"></s></i><em>${tl(f.tl)}</em></div>
       <div class="fk-c eski"><span>Termostat olmadan</span><i><u style="width:${w(e.tl)}"></u></i><em>${tl(e.tl)}</em></div>
       <div class="fk-n">Şimdiden ${tl(e.simdiye)} tasarruf ettin</div>
     </div></div>
