@@ -151,13 +151,15 @@ export function pano(st, kok) {
   const grafik = zamanGrafik({ bas, bit: simdi, kayitlar: st.gecmis24 || [], hava: havaAralik(bas, simdi), hedef: true, yanma: true,
     seriler });
 
-  const modlar = `<div class="sec ikonlu modlar" id="mod">${[1, 2, 3, 0].map((m) => `<button data-m="${m}" class="${d.mod === m ? 's' : ''}" style="--r:${MOD_RENK[m]}">${ikon(MOD_IK[m], 19)}<span>${MOD[m]}</span></button>`).join('')}</div>`;
+  // ünite onaylayana kadar istenen mod seçili görünür, düğme eskisine geri dönmez
+  const secMod = st.bekleyenIstek && st.bekleyenMod != null ? st.bekleyenMod : d.mod;
+  const modlar = `<div class="sec ikonlu modlar" id="mod">${[1, 2, 3, 0].map((m) => `<button data-m="${m}" class="${secMod === m ? 's' : ''}" style="--r:${MOD_RENK[m]}">${ikon(MOD_IK[m], 19)}<span>${MOD[m]}</span></button>`).join('')}</div>`;
   // kadranda zaten yazan "Bekliyor / Isıtıyor: oda, hedef" tekrarlanmaz; yalnız ek bilgi varsa satır görünür
-  const nedenYazi = `${d.erken ? d.erken : /^(Bekliyor|Isıtıyor):/.test(d.neden || '') ? '' : d.neden || ''}${varisTahmin(d)}`.replace(/^ · /, '');
+  const neden = (d.neden || '').replace(/^Kapalı — donma koruması ([\d.,]+ °C).*/, 'Donma koruması $1\'de açık');
+  const nedenYazi = `${d.erken ? d.erken : /^(Bekliyor|Isıtıyor|Hızlı ısıtma):/.test(neden) ? '' : neden}${varisTahmin(d)}`.replace(/^ · /, '');
   kok.innerHTML = `
     ${cevrimdisi ? `<div class="uyari kir">${ikon('uyari', 18)}<div>Kombi ünitesi <b>${sure(yas)} önce</b> görüldü. Gösterilenler o anki durum: ünitenin elektriğini ve WiFi bağlantısını kontrol et.</div></div>` : ''}
     ${d.pencere ? `<div class="uyari mav">${ikon('pencere', 18)}<div><b>${esc(d.pencere_ad || 'Bir odada')}</b> sıcaklık hızla düştü: pencere açık olabilir. Isıtma ${d.pencere} dk durduruldu.<button class="bag" id="pencereKapat">Pencereyi kapattım</button></div></div>` : ''}
-    ${st.bekleyenIstek ? `<div class="uyari gri"><div class="donen kucuk"></div><div>İstek gönderildi, kombi ünitesi birkaç saniye içinde uygulayacak…</div></div>` : ''}
     ${disariHtml(d, true)}
     <section class="kahraman" style="--vurgu:${renk}">
       ${para}
@@ -171,8 +173,8 @@ export function pano(st, kok) {
         </div>
         <button class="kd-btn eksi" id="hEksi" aria-label="Hedefi düşür" ${d.mod === 0 ? 'disabled' : ''}>${ikon('eksi', 22)}</button>
         <button class="kd-btn arti" id="hArti" aria-label="Hedefi yükselt" ${d.mod === 0 ? 'disabled' : ''}>${ikon('arti', 22)}</button>
+        ${nedenYazi ? `<div class="neden">${esc(nedenYazi)}</div>` : ''}
       </div>
-      ${nedenYazi ? `<div class="neden">${esc(nedenYazi)}</div>` : ''}
       ${ayar ? `<div class="ayar-panel">
           <div class="ap-baslik">${derece(ayar.h)} °C ne kadar sürsün?</div>
           <div class="cipler">${SURELER.filter(([dk]) => dk || d.mod === 1).map(([dk, ad]) => `<button data-dk="${dk}" class="${ayar.dk === dk ? 's' : ''}">${ad}</button>`).join('')}</div>
@@ -214,7 +216,7 @@ export function pano(st, kok) {
   const pf = $('#paraFatura', kok); if (pf) pf.onclick = () => document.querySelector('nav [data-sekme="gaz"]')?.click();
   $('#hizli', kok).onclick = () => gonder(st, 'hizli', { dk: String(d.hizli ? 0 : a.hizli_dk || 30) }, d.hizli ? 'Hızlı ısıtma durduruluyor' : 'Hızlı ısıtma başlıyor');
   $$('#mod button', kok).forEach((b) => b.onclick = () => {
-    const m = +b.dataset.m; if (m === d.mod) return;
+    const m = +b.dataset.m; if (m === secMod) return;
     $$('#mod button', kok).forEach((x) => x.classList.toggle('s', x === b));
     gonder(st, 'mod', { m: String(m) }, `${MOD[m]} moduna geçiliyor`);
   });
@@ -226,7 +228,7 @@ export const panoAyarda = () => !!ayar;
 export async function gonder(st, t, veri, mesaj) {
   try {
     await kombiyeGonder(t, veri);
-    st.bekleyenIstek = Date.now();
+    st.bekleyenIstek = Date.now(); st.bekleyenMod = t === 'mod' ? +veri.m : null;
     toast(mesaj || 'Gönderildi');
     if (st.sekme === 'pano') st.ciz('istek');
     return true;

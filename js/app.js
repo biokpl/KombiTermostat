@@ -11,7 +11,7 @@ import { ayarlar, ayarlarDegisti, odaDuzenle } from './views/ayarlar.js';
 import { bugun, ekle } from './dogalgaz.js';
 import { bildirimTazele } from './bildirim.js';
 
-const SURUM = '1.10.7';
+const SURUM = '1.10.8';
 const SEKMELER = [['pano', 'Ev', 'pano', 'var(--tur)'], ['program', 'Program', 'program', 'var(--mav)'], ['rapor', 'Rapor', 'rapor', 'var(--sar)'], ['gaz', 'Doğalgaz', 'gaz', 'var(--yes)'], ['ayarlar', 'Ayarlar', 'ayarlar', 'var(--mor)']];
 const GORUNUM = { pano, program, rapor, gaz, ayarlar };
 
@@ -63,7 +63,7 @@ function ust() {
   const yas = yasHesap(d);
   if (d && !st.canli && yas >= 180) { n.className = 'nokta'; t.textContent = 'güncelleniyor…'; } else {
   n.className = `nokta ${!d ? '' : yas < 180 ? 'on' : yas < 900 ? 'uy' : 'off'}`;
-  t.textContent = !d ? 'bağlanıyor…' : yas < 180 ? (d.role ? 'kombi yanıyor' : 'çevrimiçi') : `${sure(yas)} önce görüldü`;
+  t.textContent = !d ? 'bağlanıyor…' : yas < 180 ? (st.bekleyenIstek ? 'uygulanıyor…' : d.role ? 'kombi yanıyor' : 'çevrimiçi') : `${sure(yas)} önce görüldü`;
   }
   const h = $('#hava');
   if (h) {
