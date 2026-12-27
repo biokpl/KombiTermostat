@@ -64,7 +64,7 @@ header .bos{flex:1}
 .fk-ic>div{padding:0 16px 1px}.fk-ic h2{border-top:1px solid var(--cizgi);padding-top:15px}
 .fk-ust{display:grid;grid-template-columns:1fr 1fr;margin-bottom:16px}.fk-ust div+div{border-left:1px solid var(--cizgi);padding-left:16px}
 .fk-ust b{display:block;font-size:28px;font-weight:350;letter-spacing:-.02em;line-height:1.15}.fk-ust span{font-size:12.5px;color:var(--s)}
-.fk-c{display:grid;grid-template-columns:86px 1fr 62px;align-items:center;gap:8px;font-size:12.5px;color:var(--s);margin-top:9px}
+.fk-c{display:grid;grid-template-columns:112px 1fr 58px;align-items:center;gap:8px;font-size:12.5px;color:var(--s);margin-top:9px}
 .fk-c i{position:relative;height:10px;border-radius:5px;overflow:hidden}.fk-c u,.fk-c s{position:absolute;left:0;top:0;bottom:0;border-radius:5px;text-decoration:none}
 .fk-c u{background:rgba(255,157,63,.28)}.fk-c s{background:#ff9d3f}.fk-c.eski u{background:#3a4452}
 .fk-c em{font-style:normal;text-align:right;white-space:nowrap;color:var(--y)}.fk-c.eski em{color:var(--s)}
