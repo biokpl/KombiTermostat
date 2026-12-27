@@ -31,7 +31,7 @@ let olcer = null;
 function durumEtiketi(db, nabiz) {
   olcer ??= document.createElement('canvas').getContext('2d');
   olcer.font = `650 13px ${getComputedStyle(document.body).fontFamily}`;
-  const R = 109, IK = 14, ARA = 6, w = olcer.measureText(db.y).width + db.y.length * .2, L = IK + ARA + w + (nabiz ? 13 : 0);
+  const R = 107, IK = 14, ARA = 6, w = olcer.measureText(db.y).width + db.y.length * .2, L = IK + ARA + w + (nabiz ? 13 : 0);
   const aci = (s) => 90 + (L / 2 - s) / R * 180 / Math.PI;       // s: etiketin solundan uzaklık
   const n = (s, r) => { const x = aci(s) * Math.PI / 180; return `${(150 + r * Math.cos(x)).toFixed(2)} ${(150 + r * Math.sin(x)).toFixed(2)}`; };
   const yay = (a, z, r) => `M${n(a, r)}A${r} ${r} 0 0 0 ${n(z, r)}`, [ix, iy] = n(IK / 2, R).split(' ');
@@ -41,32 +41,30 @@ function durumEtiketi(db, nabiz) {
     ${nabiz ? `<circle cx="${n(L - 3, R).split(' ')[0]}" cy="${n(L - 3, R).split(' ')[1]}" r="3.2" class="kd-nabiz"/>` : ''}</g>`;
 }
 
+// Halka: sıcaklığın olduğu yerde uzayıp parlayan ince çizgiler; beyaz = şu anki sıcaklığa kadar, turuncu = hedefe kalan
 function kadran(d, hedefGoster, renk, db) {
-  const R = 118, C = 150, nok = (a, r) => { const x = a * Math.PI / 180; return [C + r * Math.cos(x), C + r * Math.sin(x)]; };
-  const ref = d.ref, aRef = ref == null ? null : aci(ref), aHed = hedefGoster == null ? null : aci(hedefGoster);
-  let cizgiler = '';
-  const N = 72;
-  for (let i = 0; i <= N; i++) {
-    const a = 135 + i * 270 / N, [x1, y1] = nok(a, R - 13), [x2, y2] = nok(a, R + (i % 6 === 0 ? 1 : -3));
-    let sinif = 't';
-    if (aRef != null && aHed != null && aHed > aRef && a >= aRef && a <= aHed) sinif = 't sicak';   // ısınacak aralık
-    else if (aRef != null && a <= aRef) sinif = 't dolu';
-    cizgiler += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="${sinif}"/>`;
+  const R = 109, n = (a, r) => { const x = a * Math.PI / 180; return [(150 + r * Math.cos(x)).toFixed(2), (150 + r * Math.sin(x)).toFixed(2)]; };
+  const aRef = d.ref == null ? null : aci(d.ref), aHed = hedefGoster == null ? null : aci(hedefGoster), isi = aRef != null && aHed != null && aHed > aRef + 1;
+  let s = '';
+  for (let a = 135; a <= 405; a += 2) {
+    const hal = aRef == null ? 'bos' : a <= aRef ? 'dolu' : isi && a <= aHed ? 'sicak' : 'bos';
+    const t = aRef == null ? 0 : Math.exp(-(((a - aRef) / 13) ** 2)), u = 4 + 6.5 * t;      // t: şu anki sıcaklığa yakınlık
+    const o = hal === 'sicak' ? 1 : hal === 'dolu' ? .30 + .70 * ((a - 135) / Math.max(1, aRef - 135)) ** 2 : .26 + .3 * t;
+    s += `<path d="M${n(a, R - u).join(' ')}L${n(a, R + u).join(' ')}" class="t ${hal}" stroke-width="${(1.25 + .55 * t).toFixed(2)}" opacity="${o.toFixed(2)}"/>`;
   }
-  const [kx, ky] = aHed == null ? [0, 0] : nok(aHed, R - 6);
-  const [rx1, ry1] = aRef == null ? [0, 0] : nok(aRef, R - 26), [rx2, ry2] = aRef == null ? [0, 0] : nok(aRef, R - 17);
-  const etiket = (v) => { const [x, y] = nok(aci(v * 100), R + 16); return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" class="kd-et">${v}</text>`; };
+  if (aHed != null) {
+    const [x, y] = n(aHed, R);
+    s += `<circle cx="${x}" cy="${y}" r="12" fill="${renk}" opacity=".5" filter="url(#kdIsik)"/><circle cx="${x}" cy="${y}" r="8.5" fill="url(#kdCam)" stroke="${renk}" stroke-width="2.4"/><circle cx="${x}" cy="${y}" r="2.6" fill="${renk}"/>`;
+  }
   return `<svg viewBox="0 0 300 300" class="kadran-svg">
     <defs>
       <radialGradient id="kdZemin" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="${renk}" stop-opacity=".16"/><stop offset=".55" stop-color="${renk}" stop-opacity=".04"/><stop offset="1" stop-color="${renk}" stop-opacity="0"/></radialGradient>
+      <radialGradient id="kdCam" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="#3a4656"/><stop offset=".6" stop-color="#121820"/><stop offset="1" stop-color="#090c11"/></radialGradient>
       <filter id="kdIsik" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
     </defs>
     <circle cx="150" cy="150" r="132" fill="url(#kdZemin)" class="kd-zemin"/>
-    <circle cx="150" cy="150" r="${R - 30}" class="kd-ic"/>
-    ${cizgiler}
-    ${[LO, 18, 24, HI].map(etiket).join('')}
-    ${aRef != null ? `<line x1="${rx1.toFixed(1)}" y1="${ry1.toFixed(1)}" x2="${rx2.toFixed(1)}" y2="${ry2.toFixed(1)}" class="kd-ref"/>` : ''}
-    ${aHed != null ? `<circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="11" fill="${renk}" opacity=".55" filter="url(#kdIsik)"/><circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="8" class="kd-dugme" style="stroke:${renk}"/>` : ''}
+    <circle cx="150" cy="150" r="90" class="kd-ic"/>
+    ${s}
     ${durumEtiketi(db, !!d.role)}
   </svg>`;
 }

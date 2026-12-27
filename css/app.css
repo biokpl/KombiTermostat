@@ -73,14 +73,8 @@ header .bos{flex:1}
 .kahraman{position:relative;overflow:hidden;padding:10px 16px 16px;background:radial-gradient(80% 55% at 50% 30%,color-mix(in srgb,var(--vurgu) 14%,transparent),transparent 70%),linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.008)),var(--k)}
 .kadran{position:relative;width:min(320px,100%);margin:0 auto}
 .kadran-svg{width:100%;display:block}
-.kadran-svg .t{stroke:#2a3341;stroke-width:2.2;stroke-linecap:round}
-.kadran-svg .t.dolu{stroke:#55606f}
-.kadran-svg .t.sicak{stroke:var(--vurgu);stroke-width:2.8}
-.kadran-svg .t.serin{stroke:#6fb4ff;stroke-width:2.8}
+.kadran-svg .t{fill:none;stroke:#8b98a9;stroke-linecap:round}.kadran-svg .t.dolu{stroke:#f3f6fa}.kadran-svg .t.sicak{stroke:var(--vurgu)}
 .kadran-svg .kd-ic{fill:#0c1016;stroke:rgba(255,255,255,.05)}
-.kadran-svg .kd-et{fill:#556171;font-size:10px;text-anchor:middle;font-weight:600}
-.kadran-svg .kd-ref{stroke:#fff;stroke-width:3;stroke-linecap:round}
-.kadran-svg .kd-dugme{fill:#0c1016;stroke-width:3.5}
 .kd-orta{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;padding-bottom:4px}
 .kd-ust{font-size:12.5px;color:var(--s);max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kd-t{font-size:clamp(56px,17vw,76px);font-weight:250;line-height:1;letter-spacing:-.04em;margin:2px 0 2px 14px}
@@ -95,8 +89,7 @@ header .bos{flex:1}
 /* canlı sahne (alev / gökyüzü) zemini ve kadran gövdesini çizer, sayaç önde kalır */
 .sahne{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .kahraman.sahneli>:not(.sahne){position:relative}
-.sahneli .kadran{margin-top:-4px}.sahneli .kadran-svg .kd-ic{fill:none;stroke:none}.sahneli .kadran-svg .kd-zemin{display:none}.sahneli .kadran-svg .kd-et{display:none}
-.sahneli .kadran-svg .t{stroke:#536072}.sahneli .kadran-svg .t.dolu{stroke:#eef2f7}.sahneli .kadran-svg .t.sicak{stroke:var(--vurgu)}
+.sahneli .kadran{margin-top:-4px}.sahneli .kadran-svg .kd-ic{fill:none;stroke:none}.sahneli .kadran-svg .kd-zemin{display:none}
 .sahneli .para span,.sahneli .para small,.sahneli .neden{color:#d3dce6}.sahneli .para,.sahneli .neden{text-shadow:0 1px 4px rgba(0,0,0,.6)}.sahneli .cip.off{background:#12261d}.sahneli .cip.uy{background:#2a250c}.sahneli .cip.ka{background:#1f1830}.sahneli .cip.mav{background:#10203a}.sahneli .gecici-satir{background:#2a1c13}.sahneli .cip.on{background:#2c1c12;box-shadow:none}
 .kd-durum{--d:var(--s);--dz:var(--c);color:var(--d)}.kd-durum.on{--d:var(--tur);--dz:#2c1c12}.kd-durum.off{--d:var(--yes);--dz:#12261d}.kd-durum.uy{--d:var(--sar);--dz:#2a250c}.kd-durum.ka{--d:var(--mor);--dz:#1f1830}.kd-durum.mav{--d:var(--mav);--dz:#10203a}
 .kd-durum svg,.kd-durum svg *{stroke-width:2.6}.kd-dz{fill:none;stroke:var(--dz);stroke-width:26;stroke-linecap:round}.kd-durum text{font-size:13px;font-weight:650;letter-spacing:.2px;text-anchor:middle;fill:var(--d)}.kd-nabiz{fill:var(--d);animation:kdnabiz 1.6s ease-in-out infinite}@keyframes kdnabiz{50%{opacity:.25}}
