@@ -5,7 +5,7 @@ import { hava } from './hava.js';
 export function gokHal() {
   const s = new Date().getHours(), k = hava.kod;
   const gun = hava.simdi == null ? +(s >= 8 && s < 18) : +!!hava.gunduz;
-  const yag = { 51: .3, 53: .4, 55: .5, 56: .35, 57: .5, 61: .5, 63: .75, 65: 1, 66: .5, 67: .8, 80: .55, 81: .8, 82: 1 }[k];
+  const yag = { 51: .22, 53: .3, 55: .38, 56: .25, 57: .38, 61: .42, 63: .6, 65: 1, 66: .42, 67: .8, 80: .45, 81: .68, 82: 1 }[k];
   const kar = { 71: .4, 73: .7, 75: 1, 77: .35, 85: .6, 86: 1 }[k];
   if (yag) return [gun, 1, yag, 0, 0, 0];
   if (kar) return [gun, 1, 0, kar, 0, 0];
@@ -47,12 +47,12 @@ vec3 gok(vec2 p){
  c=mix(c,bl,mix(b*.80,1.,kap));
  if(E.y>.01){float f=T*.21,k=h1(floor(f)),e=fract(f);c+=vec3(.22,.28,.42)*step(.62,k)*(exp(-e*26.)+.6*exp(-abs(e-.09)*60.))*smoothstep(.2,.8,d)*smoothstep(-1.4,1.2,p.y)*E.y;}
  if(A.z>.01){float Lg=dot(c,vec3(.3,.5,.2));                         // düşen yağmur: uzakta ince ve sık, yakında uzun, hızlı ve odak dışı
-  for(int i=0;i<5;i++){float q=float(i),y=q/4.,o=mix(46.,5.,sqrt(y)),fy=mix(2.3,.68,y),V=mix(3.6,7.4,y);
+  for(int i=0;i<5;i++){float q=float(i),y=q/4.,o=mix(46.,5.,sqrt(y)),fy=mix(2.3,.68,y),V=mix(2.3,4.6,y);
    float X=(p.x+p.y*(.085+.02*sin(T*.23+q)))*o+q*7.3,ko=floor(X),hk=h1(ko+q*31.),Y=(p.y+T*V*(.88+.24*hk))*fy+hk*23.,s=h2(vec2(ko,floor(Y))+q*11.),F=fract(Y);
    float en=mix(.7/S+.0016,.0074,y*y)*o,x=(fract(X)-.5-.5*(s*7.-floor(s*7.)-.5)*(1.-min(.8,en*4.)))/en,uz=.35+.5*fract(s*13.);
    float L=smoothstep(0.,.10,F)*smoothstep(uz,uz*.35,F);
-   c+=(vec3(.50,.60,.74)*(.10+1.1*Lg)+.018)*exp(-x*x)*L*step(1.-mix(.14,.46,A.z)*mix(1.,.42,y),s)*mix(.42,.34,y);}
-  c+=vec3(.42,.50,.60)*(.010+.075*Lg)*A.z*ns(vec2((p.x+p.y*.09)*38.,p.y*1.6+T*7.))*ns(vec2(p.x*2.+T*.4,p.y*1.5+T*1.2));}  // uzaktaki sağanak perdesi
+   c+=(vec3(.50,.60,.74)*(.10+1.1*Lg)+.018)*exp(-x*x)*L*step(1.-mix(.05,.40,A.z*A.z)*mix(1.,.42,y),s)*mix(.42,.34,y)*mix(.62,1.,A.z);}
+  c+=vec3(.42,.50,.60)*(.010+.075*Lg)*A.z*A.z*ns(vec2((p.x+p.y*.09)*38.,p.y*1.6+T*4.5))*ns(vec2(p.x*2.+T*.4,p.y*1.5+T*1.2));}  // uzaktaki sağanak perdesi
  if(A.w>.01)for(int i=0;i<5;i++){float q=float(i),o=2.2+q*1.35;vec2 v=p*o;v+=vec2(sin(T*.35+q*2.+p.y*1.4)*.35+q*3.3,T*(.62+.06*q));vec2 I=floor(v),F=fract(v)-.5;
   vec2 z=(vec2(h2(I+q),h2(I+q+9.))-.5)*.62;float s=h2(I+q*5.),yu=q<1.?.13:.05,ra=.02+.05*s;
   c+=vec3(.80,.88,1.)*smoothstep(ra+yu,ra-yu*.6,length(F-z))*step(mix(.94,.72,A.w),s)*(q<1.?.10:.50-.065*q)*(1.-.6*smoothstep(.95,1.3,p.y));}
