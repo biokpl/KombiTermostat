@@ -1,4 +1,17 @@
 // Ortak arayüz yardımcıları ve simge takımı
+// Kaydırma sürüyor mu? Sürerken sayfa baştan çizilmez ve kadranın arkasındaki sahne durur; bitince bekleyen işler yapılır.
+let parmak = false, kaydi = 0, kSayac = 0; const kBekleyen = new Map();
+export const kayiyor = () => parmak || performance.now() - kaydi < 160;
+export function kayincaYap(ad, is) { kBekleyen.set(ad, is); kBak(); }
+function kBak() {
+  clearTimeout(kSayac); if (!kBekleyen.size) return;
+  if (kayiyor()) { kSayac = setTimeout(kBak, 170); return; }
+  const l = [...kBekleyen.values()]; kBekleyen.clear(); l.forEach((f) => f());
+}
+addEventListener('scroll', () => { kaydi = performance.now(); }, { passive: true });
+addEventListener('touchmove', () => { parmak = true; }, { passive: true });
+for (const o of ['touchend', 'touchcancel']) addEventListener(o, (e) => { if (!e.touches.length) { if (parmak) kaydi = performance.now(); parmak = false; } }, { passive: true });
+
 export const $ = (s, k = document) => k.querySelector(s);
 export const $$ = (s, k = document) => [...k.querySelectorAll(s)];
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

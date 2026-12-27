@@ -3,6 +3,7 @@
 // Pano her veri gelişinde baştan çizildiği için tuval burada saklanır ve yeni karta taşınır: animasyon sıçramaz.
 // Yalnız Ev sayfası açıkken ve ekran görünürken çalışır; WebGL yoksa kadran eskisi gibi kalır.
 import { GOK_FS, gokHal } from './gok.js';
+import { kayiyor } from './ui.js';
 
 const ALEV_FS = `precision highp float;uniform vec2 R,O;uniform float S,T,G,F;   // F: gökyüzünün üstüne binme oranı
 const float D=.88;                       // kadran gövdesinin yarıçapı (kadran yarısı = 1)
@@ -79,6 +80,9 @@ function kur() {
   return true;
 }
 
+let gorunur = true;
+const goz = 'IntersectionObserver' in window ? new IntersectionObserver((l) => { gorunur = l[l.length - 1].isIntersecting; }) : null;
+
 function kaldir() { cancelAnimationFrame(istek); istek = 0; cv?.remove(); kart?.classList.remove('sahneli'); }
 
 function ciz() {
@@ -105,6 +109,7 @@ function kare(z) {
   istek = 0;
   if (!cv?.isConnected) return;                                  // başka sekmeye geçildi
   // pili yormasın: alev, yağmur ve kar ~30, ağır süzülen bulutlar ~20 kare/sn
+  if (!gorunur || kayiyor()) { son = z; istek = requestAnimationFrame(kare); return; }   // kaydırırken ve ekran dışındayken çizme
   const aralik = guc > 0 || yan || hal[2] > .01 || hal[3] > .01 ? 30 : 50, gecen = z - son;
   if (gecen >= aralik - 4) {
     // telefon yetişemiyorsa çözünürlüğü düşür
@@ -124,6 +129,7 @@ export function sahne(yeniKart, yaniyor) {
   if (yok) return;
   if (!cv && !kur()) { yok = true; cv = gl = null; return; }
   kart = yeniKart; kadran = kart.querySelector('.kadran');
+  goz?.disconnect(); gorunur = true; goz?.observe(kart);
   kart.prepend(cv); kart.classList.add('sahneli');
   if (az.matches) { guc = yan ? 1 : 0; hal = [...hedefHal]; ciz(); return; }   // hareket azaltma açıksa durağan
   if (!istek) { son = performance.now(); istek = requestAnimationFrame(kare); }
