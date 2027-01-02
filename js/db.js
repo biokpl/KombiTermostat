@@ -28,7 +28,7 @@ export const kombiyeGonder = (t, veri = {}) => istekAt('POST', 'istek', { ...ver
 
 // Canlı dinleme: yol değişince cb(tümVeri). Jeton süresi dolunca kendini yeniler.
 export function dinle(yol, cb, onHata) {
-  let es = null, veri = null, kapali = false, bekle = 1000;
+  let es = null, veri = null, kapali = false, bekle = 1000, sira = 0;
   const uygula = (p, d) => {
     const parca = p.split('/').filter(Boolean);
     if (!parca.length) { veri = d; return; }
@@ -39,7 +39,8 @@ export function dinle(yol, cb, onHata) {
   };
   const ac = async () => {
     if (kapali) return;
-    const t = await jeton();
+    const ben = ++sira, t = await jeton();
+    if (kapali || ben !== sira) return;                      // beklerken kapandı ya da yeniden istendi
     es = new EventSource(url(yol, t));
     es.addEventListener('put', (e) => { try { const { path, data } = JSON.parse(e.data); uygula(path, data); bekle = 1000; cb(veri); } catch {} });
     es.addEventListener('patch', (e) => {

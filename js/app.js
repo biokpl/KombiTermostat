@@ -11,7 +11,7 @@ import { ayarlar, ayarlarDegisti, odaDuzenle } from './views/ayarlar.js';
 import { bugun, ekle } from './dogalgaz.js';
 import { bildirimTazele } from './bildirim.js';
 
-const SURUM = '1.10.10';
+const SURUM = '1.10.11';
 const SEKMELER = [['pano', 'Ev', 'pano', 'var(--tur)'], ['program', 'Program', 'program', 'var(--mav)'], ['rapor', 'Rapor', 'rapor', 'var(--sar)'], ['gaz', 'Doğalgaz', 'gaz', 'var(--yes)'], ['ayarlar', 'Ayarlar', 'ayarlar', 'var(--mor)']];
 const GORUNUM = { pano, program, rapor, gaz, ayarlar };
 
@@ -194,26 +194,31 @@ function cekYenile() {
   }, { passive: true });
 }
 
-async function basla() {
-  surumTakip();
-  const onceden = onbellekOku();
-  canliBekle();
-  if (onceden) { kabuk(); ciz(); }                               // giriş doğrulanırken son bilinen ekran
-  let girisli = null;
-  await authBaslat(() => {
-    if (!!oturum.user !== girisli) location.reload();          // giriş / çıkış
-    else akislar.forEach((a) => a.yenile());                      // jeton yenilendi
-  });
-  girisli = !!oturum.user;
-  if (!oturum.user) { localStorage.removeItem(ONBELLEK); return girisEkrani(oturum.hata); }
-  if (!onceden) { kabuk(); $('#view').innerHTML = '<div class="yukleniyor">Yükleniyor…</div>'; }
-  // canlı akışlar hemen başlar; faturalar/geçmiş arkadan gelir, ekranı bekletmez
+// Canlı akışlar: bildiği oturum varsa giriş doğrulamasını beklemeden başlar; faturalar/geçmiş arkadan gelir
+function akisBaslat() {
+  if (akislar.length) return;
   akislar.push(dinle('durum', (d) => {
     st.durum = d; st.canli = true; clearTimeout(canliSayac);
     if (st.bekleyenIstek && d?.ts > st.bekleyenIstek) st.bekleyenIstek = 0;
     ciz('durum'); onbellekYaz();
   }, (e) => { if (e instanceof YetkiYok) toast('Yetki yok', 4000); ust(); }));
   akislar.push(dinle('program', (p) => { st.program = p; ciz('program'); onbellekYaz(); }));
+}
+
+async function basla() {
+  surumTakip();
+  const onceden = onbellekOku();
+  canliBekle();
+  if (onceden) { kabuk(); ciz(); akisBaslat(); }                 // giriş doğrulanırken son bilinen ekran
+  let girisli = null;
+  await authBaslat(() => {
+    if (!!oturum.user !== girisli) location.reload();          // giriş / çıkış
+    else akislar.forEach((a) => a.yenile());                      // jeton yenilendi
+  });
+  girisli = !!oturum.user;
+  if (!oturum.user) { akislar.forEach((a) => a.kapat()); localStorage.removeItem(ONBELLEK); return girisEkrani(oturum.hata); }
+  if (!onceden) { kabuk(); $('#view').innerHTML = '<div class="yukleniyor">Yükleniyor…</div>'; }
+  akisBaslat();
   try { await veriYukle(); onbellekYaz(); }
   catch (e) {
     if (e instanceof YetkiYok) { akislar.forEach((a) => a.kapat()); localStorage.removeItem(ONBELLEK); return erisimBekle(); }

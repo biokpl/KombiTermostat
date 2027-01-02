@@ -1,7 +1,7 @@
 // Önbellek: uygulama dosyaları + Firebase giriş kütüphanesi (Firebase verisi önbelleğe alınmaz).
-// Uygulama dosyaları hemen önbellekten gelir, arkada ağdan tazelenir (açılış ağı beklemez).
+// Uygulama dosyaları yalnız önbellekten gelir; yeni sürümde CACHE adı değişir ve hepsi bir kez indirilir (açılışta ağ meşgul edilmez).
 // Sürümlü Firebase kütüphanesi değişmez: bir kez indirilir, sonra hep önbellekten.
-const CACHE = 'kombi-v1.10.10';
+const CACHE = 'kombi-v1.10.11';
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const ASSETS = ['./', './index.html', './manifest.json', './css/app.css', './icons/icon-192.png', './icons/icon-512.png', './icons/bildirim-96.png',
   './js/app.js', './js/auth.js', './js/db.js', './js/ui.js', './js/dogalgaz.js', './js/fatura.js', './js/bildirim.js', './js/firebase-config.js',
@@ -26,12 +26,10 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (u.origin !== location.origin) return;                // veritabanı, Google girişi, yazı tanıma: tarayıcıya bırak
-  const ag = fetch(e.request).then((r) => {
-    if (r.ok) { const k = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, k)); }
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((c) => c || fetch(e.request).then((r) => {
+    if (r.ok) { const k = r.clone(); caches.open(CACHE).then((x) => x.put(e.request, k)); }
     return r;
-  });
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((c) => c || ag));
-  e.waitUntil(ag.catch(() => {}));
+  })));
 });
 
 // Bildirim: kombi ünitesi gönderir {b: başlık, m: metin, acil}
